@@ -1,5 +1,6 @@
 """The `chitragupta-importer` command line."""
 
+import datetime
 from pathlib import Path
 
 import rich_click as click
@@ -9,6 +10,9 @@ from rich.text import Text
 from chitragupta_importer.bootstrap import BootstrapRefused
 from chitragupta_importer.citekeys import UnsafeCitekey
 from chitragupta_importer.console import print_error, print_summary
+from chitragupta_importer.network.console import make_openalex_client, print_network_summary
+from chitragupta_importer.network.run import NetworkRefused, write_network
+from chitragupta_importer.network.select import Bounds
 from chitragupta_importer.run import ImportRefused, WriteFailed, import_zotero
 from chitragupta_importer.sources.zotero import UnknownSchema, UnreadableLibrary
 
@@ -20,6 +24,7 @@ REFUSALS = (
     ImportRefused,
     WriteFailed,
 )
+NETWORK_REFUSALS = (NetworkRefused, WriteFailed)
 
 EXAMPLES = Text.from_markup(
     """[b]Examples[/]
@@ -34,7 +39,11 @@ The same first import run, for real:
 
 Every later import run (no --bootstrap; the locks hold the citekeys):
   chitragupta-importer zotero --data-dir ~/Zotero --out papers \\
-      --merge-duplicates"""
+      --merge-duplicates
+
+Build the citation network from the imported bibliography
+(OPENALEX_API_KEY must be set):
+  chitragupta-importer network --out papers"""
 )
 
 
@@ -94,6 +103,84 @@ def zotero(
         print_error(str(error), Console(stderr=True))
         raise SystemExit(1) from error
     print_summary(summary, Console())
+
+
+@main.command("network")
+@click.option_panel("Locations", options=["--out"])
+@click.option_panel(
+    "Bounds", options=["--max-cited", "--max-citing", "--max-citing-per-paper", "--min-links"]
+)
+@click.option_panel("OpenAlex", options=["--request-interval", "--refresh", "--mailto"])
+@click.option(
+    "--out",
+    required=True,
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    help="Papers directory holding bibliography.bib; the network, its lock and the response"
+    " cache are written inside it.",
+)
+@click.option(
+    "--max-cited",
+    default=50,
+    show_default=True,
+    type=click.IntRange(min=1),
+    help="Most papers cited by the library to keep.",
+)
+@click.option(
+    "--max-citing",
+    default=50,
+    show_default=True,
+    type=click.IntRange(min=1),
+    help="Most papers citing the library to keep.",
+)
+@click.option(
+    "--max-citing-per-paper",
+    default=50,
+    show_default=True,
+    type=click.IntRange(min=1),
+    help="Most citing papers to fetch for each library paper.",
+)
+@click.option(
+    "--min-links",
+    default=3,
+    show_default=True,
+    type=click.IntRange(min=1),
+    help="Fewest links to the library an outside paper needs to be kept.",
+)
+@click.option(
+    "--request-interval",
+    default=1.0,
+    show_default=True,
+    type=click.FloatRange(min=1.0),
+    help="Seconds between OpenAlex requests; at least 1.",
+)
+@click.option("--refresh", is_flag=True, help="Ignore the response cache and fetch again.")
+@click.option("--mailto", help="Contact email sent to OpenAlex for its polite pool.")
+def network(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    out: Path,
+    max_cited: int,
+    max_citing: int,
+    max_citing_per_paper: int,
+    min_links: int,
+    request_interval: float,
+    refresh: bool,
+    mailto: str | None,
+) -> None:
+    """Build the OpenAlex citation network of the imported papers as GEXF.
+
+    Reads bibliography.bib under --out, writes citation-network.gexf and
+    openalex.lock beside it, and prints a summary. Needs OPENALEX_API_KEY in
+    the environment. A refused run writes nothing and exits 1.
+    """
+    bounds = Bounds(max_cited, max_citing, max_citing_per_paper, min_links)
+    try:
+        client = make_openalex_client(
+            out, interval=request_interval, refresh=refresh, mailto=mailto
+        )
+        summary = write_network(out, client, bounds, datetime.date.today())
+    except NETWORK_REFUSALS as error:
+        print_error(str(error), Console(stderr=True))
+        raise SystemExit(1) from error
+    print_network_summary(summary, Console())
 
 
 if __name__ == "__main__":  # pragma: no cover
