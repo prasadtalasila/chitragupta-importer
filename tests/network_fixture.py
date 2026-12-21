@@ -97,11 +97,10 @@ def make_client(
     clock: FakeClock | None = None,
     **client_kwargs: Any,
 ) -> OpenAlexClient:
-    """A client over a fake transport; its cache lives in `cache_dir / "cache"`."""
+    """A client over a fake transport; its cache lives in `cache_dir`."""
     clock = clock or FakeClock()
-    cache_path = cache_dir / "cache"
-    cache_path.mkdir(exist_ok=True)
+    cache_dir.mkdir(parents=True, exist_ok=True)
     transport = FakeTransport(responses or {})
     return OpenAlexClient(
-        key, ResponseCache(cache_path, clock.now), transport, clock, **client_kwargs
+        key, ResponseCache(cache_dir, clock.now), transport, clock, **client_kwargs
     )
