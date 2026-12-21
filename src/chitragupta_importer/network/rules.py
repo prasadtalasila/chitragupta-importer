@@ -17,8 +17,8 @@ _FILLER = frozenset(
 
 def same_title(bib_title: str, work_title: str) -> bool:
     """Whether the titles agree once BibTeX escapes and punctuation are dropped."""
-    wanted = normal_title(_TEXT_COMMAND.sub("", bib_title))
-    return bool(wanted) and wanted == normal_title(work_title)
+    wanted = normal_title(unicodedata.normalize("NFC", _TEXT_COMMAND.sub("", bib_title)))
+    return bool(wanted) and wanted == normal_title(unicodedata.normalize("NFC", work_title))
 
 
 def _plain(text: str) -> str:

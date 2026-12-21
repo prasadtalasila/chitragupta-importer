@@ -77,4 +77,6 @@ def print_network_summary(summary: NetworkSummary, console: Console) -> None:
     console.print(_counts(summary))
     for reason, citekeys in summary.unmatched.items():
         for citekey in citekeys[:LISTED_CITEKEYS]:
-            console.print(f"unmatched ({reason}): {citekey}", markup=False, highlight=False)
+            holder = summary.same_work.get(citekey)
+            also = f" (same work as {holder})" if holder else ""
+            console.print(f"unmatched ({reason}): {citekey}{also}", markup=False, highlight=False)

@@ -108,3 +108,22 @@ def test_summary_table_and_unmatched_citekeys():
     assert "1.50" in text
     assert "k4" in text
     assert "k5" not in text
+
+
+def test_summary_lists_the_same_work_holder():
+    summary = NetworkSummary(
+        matched={},
+        unmatched={"same-work": ["k"]},
+        rewrites=0,
+        seen=(0, 0),
+        kept=(0, 0),
+        nodes=1,
+        edges=0,
+        counts=Counts(),
+        same_work={"k": "h"},
+    )
+    from rich.console import Console  # pylint: disable=import-outside-toplevel
+
+    console = Console(width=100, record=True)
+    network_console.print_network_summary(summary, console)
+    assert "unmatched (same-work): k (same work as h)" in console.export_text()

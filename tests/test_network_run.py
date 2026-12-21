@@ -129,6 +129,13 @@ def test_renamed_paper_stays_pinned_on_the_next_run(tmp_path):
     assert lock == "aaa\tW1\nzzz\tW1\n"
 
 
+def test_summary_names_the_same_work_holder(tmp_path):
+    client = make_client(tmp_path, responses=RESPONSES)
+    _, summary = plan_network(A, "z\tW1\n", client, Bounds(), TODAY)
+    assert summary.unmatched == {"same-work": ["a"]}
+    assert summary.same_work == {"a": "z"}
+
+
 def test_write_failure_raises_write_failed(tmp_path):
     papers = papers_dir(tmp_path, [A, B])
     (papers / NETWORK).mkdir()

@@ -1,5 +1,6 @@
 """Write the citation network as GEXF, with the build record in `<meta>`."""
 
+import re
 from collections.abc import Mapping
 from datetime import date
 from io import BytesIO
@@ -15,11 +16,18 @@ from chitragupta_importer.network.select import Bounds, Selection
 from chitragupta_importer.network.works import Work
 
 _RECENT_YEARS = 3
+_NOT_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff￾￿]")
+
+
+def _xml_safe(value: Any) -> Any:
+    """A string without the characters XML 1.0 forbids; other values unchanged."""
+    return _NOT_XML.sub("", value) if isinstance(value, str) else value
 
 
 def _present(attrs: Mapping[str, Any]) -> dict[str, Any]:
-    """The attributes whose value is known: neither None nor empty."""
-    return {key: value for key, value in attrs.items() if value is not None and value != ""}
+    """The known attributes, XML-safe: neither None nor empty."""
+    safe = {key: _xml_safe(value) for key, value in attrs.items()}
+    return {key: value for key, value in safe.items() if value is not None and value != ""}
 
 
 def _recent(work: Work, today: date) -> int | None:
@@ -53,6 +61,7 @@ def _corpus_attrs(
             "unmatched_reason": unmatched.reason,
             "missing_fields": "; ".join(unmatched.missing),
             "candidates": "; ".join(unmatched.candidates),
+            "same_work_as": unmatched.holder,
         }
     return _present(attrs)
 

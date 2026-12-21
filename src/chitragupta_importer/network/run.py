@@ -6,7 +6,7 @@ they were. Only the response cache grows.
 """
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
@@ -45,6 +45,7 @@ class NetworkSummary:  # pylint: disable=too-many-instance-attributes
     nodes: int
     edges: int
     counts: Counts
+    same_work: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -111,6 +112,7 @@ def plan_network(
         nodes=graph.number_of_nodes(),
         edges=graph.number_of_edges(),
         counts=client.counts,
+        same_work={key: why.holder for key, why in matches.unmatched.items() if why.holder},
     )
     gexf = gexf_text(graph, description_for(corpus, bounds))
     return NetworkPlan(gexf, format_openalex_lock(matches.lock)), summary

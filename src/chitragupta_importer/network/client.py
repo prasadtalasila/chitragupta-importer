@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 from urllib.parse import quote, urlencode
 
-from chitragupta_importer.network.cache import LIST_AGE, WORK_AGE, ResponseCache
+from chitragupta_importer.network.cache import LIST_AGE, MISSING_AGE, WORK_AGE, ResponseCache
 from chitragupta_importer.network.transport import Response, Transport
 from chitragupta_importer.network.works import SELECT, Work, short_id, work_from_json
 
@@ -162,7 +162,7 @@ class OpenAlexClient:  # pylint: disable=too-many-instance-attributes
 
     def _get(self, path: str, kind: str, age: timedelta, *, missing_ok: bool = False) -> Response:
         key = self._base + path
-        cached = None if self._refresh else self._cache.get(key, age)
+        cached = self._cached(key, age)
         if cached is not None:
             self.counts.cache_hits += 1
             return Response(cached[0], {}, cached[1])
@@ -171,6 +171,15 @@ class OpenAlexClient:  # pylint: disable=too-many-instance-attributes
             raise OpenAlexFailed(f"{key}: HTTP 404")
         self._cache.put(key, response.status, response.body)
         return response
+
+    def _cached(self, key: str, age: timedelta) -> tuple[int, bytes] | None:
+        """The cached response; a 404 only while younger than MISSING_AGE, so it is retried."""
+        if self._refresh:
+            return None
+        cached = self._cache.get(key, age)
+        if cached is not None and cached[0] == 404:
+            return self._cache.get(key, MISSING_AGE)
+        return cached
 
     def _fetch(self, key: str, kind: str) -> Response:
         failure = ""
@@ -198,6 +207,10 @@ class OpenAlexClient:  # pylint: disable=too-many-instance-attributes
         if response.status in (200, 404):
             return response, "", None
         failure = f"HTTP {response.status}"
+        if response.status in (401, 403):
+            raise OpenAlexFailed(
+                f"{key}: {failure}; the API key was rejected (check OPENALEX_API_KEY)"
+            )
         if response.status != 429 and response.status < 500:
             raise OpenAlexFailed(f"{key}: {failure}")
         return None, failure, _retry_after(response)

@@ -1,12 +1,42 @@
 """The OpenAlex client: hardening against bad responses and odd input."""
 
 import http.client
+from datetime import timedelta
 
 import pytest
 from network_fixture import FakeClock, json_response, make_client, work_json
 
 from chitragupta_importer.network.client import OpenAlexFailed
 from chitragupta_importer.network.transport import Response
+
+
+def test_cached_404_is_refetched_after_seven_days(tmp_path):
+    clock = FakeClock()
+    client = make_client(tmp_path, clock=clock, responses={"W2": Response(404, {}, b"{}")})
+    assert client.work("W2") is None
+    clock.sleep(timedelta(days=7).total_seconds())
+    assert client.work("W2") is None
+    assert len(client.transport.calls) == 1
+    clock.sleep(1)
+    assert client.work("W2") is None
+    assert len(client.transport.calls) == 2
+
+
+def test_cached_work_is_kept_past_seven_days(tmp_path):
+    clock = FakeClock()
+    client = make_client(tmp_path, clock=clock, responses={"W1": json_response(work_json("W1"))})
+    client.work("W1")
+    clock.sleep(timedelta(days=8).total_seconds())
+    assert client.work("W1").id == "W1"
+    assert len(client.transport.calls) == 1
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_rejected_key_is_named_but_not_shown(tmp_path, status):
+    client = make_client(tmp_path, key="SECRET", responses={"W1": Response(status, {}, b"")})
+    with pytest.raises(OpenAlexFailed, match=r"API key was rejected.*OPENALEX_API_KEY") as info:
+        client.work("W1")
+    assert "SECRET" not in str(info.value)
 
 
 def test_incomplete_read_is_retried(tmp_path):

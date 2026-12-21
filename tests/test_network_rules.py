@@ -1,5 +1,6 @@
 """Tests for the OpenAlex matching rules."""
 
+import unicodedata
 from dataclasses import replace
 
 from chitragupta_importer.network.corpus import CorpusPaper
@@ -47,6 +48,11 @@ def test_same_title_drops_bibtex_escapes():
 def test_same_title_drops_text_commands_entirely():
     assert same_title(r"A {\textbackslash} B {\textbar}\textbraceleft{}", r"A \ B |{")
     assert same_title(r"x{\textless}y{\textasciitilde}", "x<y~")
+
+
+def test_same_title_ignores_the_unicode_normal_form():
+    assert same_title(unicodedata.normalize("NFD", "Café Ångström"), "Café Ångström")
+    assert same_title("Café", unicodedata.normalize("NFD", "Café"))
 
 
 def test_same_title_is_false_for_empty_or_different_titles():

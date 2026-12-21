@@ -10,6 +10,7 @@ from chitragupta_importer.write import atomic_write
 
 WORK_AGE = timedelta(days=180)
 LIST_AGE = timedelta(days=30)
+MISSING_AGE = timedelta(days=7)
 
 
 class ResponseCache:

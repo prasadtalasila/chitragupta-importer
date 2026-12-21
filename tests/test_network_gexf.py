@@ -104,6 +104,23 @@ def test_unmatched_corpus_node_attributes():
     assert graph.nodes["c"] == {"kind": "corpus", "year": 2020, "matched": False}
 
 
+def test_same_work_node_names_the_holder():
+    cor, matches, sel = sample()
+    matches.unmatched["c"] = Unmatched("same-work", (), holder="a")
+    graph = build_graph(cor, matches, sel, TODAY)
+    assert graph.nodes["c"]["same_work_as"] == "a"
+    assert "same_work_as" not in graph.nodes["b"]
+
+
+def test_characters_xml_forbids_are_dropped(tmp_path):
+    cor, matches, sel = sample()
+    sel.external["W9"] = work("W9", title="A\x02B\x0bC\x00D￾￿E\ud800F")
+    path = tmp_path / "n.gexf"
+    text = gexf_text(build_graph(cor, matches, sel, TODAY), {})
+    path.write_text(text, encoding="utf-8", errors="surrogatepass")
+    assert nx.read_gexf(path).nodes["W9"]["title"] == "ABCDEF"
+
+
 def test_null_attributes_left_off():
     cor, matches, sel = sample()
     sel.external["W9"] = work("W9", title="Out", fwci=None, venue="")
