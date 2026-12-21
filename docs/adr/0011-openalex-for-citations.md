@@ -14,7 +14,8 @@ only the importer's own output. Rules:
   and connection errors are retried up to 5 times, honouring `Retry-After`
   and otherwise backing off exponentially; any other 4xx fails at once.
 - Responses are cached in `papers/.openalex-cache/`: a work's own record and
-  its references for 180 days, citing lists and searches for 30 days.
+  its references for 180 days, a work OpenAlex does not have for 7 days,
+  citing lists and searches for 30 days.
   `--refresh` ignores the cache.
 - A failed run writes neither the network nor `openalex.lock`, but keeps the
   cache, so a rerun after the daily budget resets resumes where it stopped.

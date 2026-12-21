@@ -160,9 +160,10 @@ Each corpus paper without a match is recorded with a reason:
 The record also lists which of `doi`, `title`, `author`, `year` and venue
 are empty, and, for `ambiguous`, up to three candidates (OpenAlex ID, title,
 year, venue). It goes on the citekey's node in the network file
-(`matched=false`, `unmatched_reason`, `missing_fields`, and `candidates` as
-`W…; W…`), so chitragupta can show it, and the terminal summary prints the count per reason and the first few
-citekeys. The fixes, in order of preference: add the DOI in Zotero and run
+(`matched=false`, `unmatched_reason`, `missing_fields`, `candidates` as
+`W…; W…`, and for `same-work` the holder as `same_work_as`), so chitragupta
+can show it, and the terminal summary prints the count per reason and the
+first few citekeys, a `same-work` one as `<citekey> (same work as <holder>)`. The fixes, in order of preference: add the DOI in Zotero and run
 an import (this also fixes the bibliography); or pin the right OpenAlex ID in
 `openalex.lock`.
 
@@ -287,6 +288,7 @@ page where the query allows it.
   cache needs no ignore file of its own. A cached response is used while it
   is fresh:
   - a work's own record and its references: 180 days;
+  - a work OpenAlex does not have (HTTP 404), so it is retried: 7 days;
   - lists of citing works, and search results: 30 days.
 
   `--refresh` ignores the cache and overwrites it. The cache stays inside
@@ -321,7 +323,8 @@ builds the network with a new, empty cache in a temporary directory. It reads
 `OPENALEX_API_KEY` from the environment like the command. It prints aggregate
 numbers only: requests, budget used, run time, outside nodes, edges and file
 size. Not run in CI, output never committed. At one request per second, the
-three cold runs together take roughly half an hour. The defaults stay at 50
+three cold runs together take one to two hours, and about $0.6 of the daily
+budget; run it on a day without another cold build. The defaults stay at 50
 whatever the benchmark shows; the numbers inform the owner.
 
 To let the script use another cache directory, the library function takes

@@ -11,9 +11,10 @@ and prints one line of aggregate numbers:
     max=<N> requests single/list/search=<a>/<b>/<c> cost=$<x> time=<s>s
     cited kept=<k> citing kept=<k> nodes=<n> edges=<e> size=<bytes>
 
-Never prints a citekey, a title or the key. A cold build makes thousands of
-requests at one per second, so the three builds take over an hour and use
-the OpenAlex budget.
+Prints aggregate counts, and on a refusal the refusal message; never the
+key. A cold build makes thousands of requests at one per second, so the
+three builds take one to two hours, and about $0.6 of the daily budget; run
+it on a day without another cold build.
 
 Not run in CI: the Zotero data is private. Its output is never committed.
 """

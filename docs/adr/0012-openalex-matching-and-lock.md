@@ -29,7 +29,7 @@ is unchanged, only its OpenAlex name.
 
 ## Consequences
 
-- Unmatched papers are absent from the network until the owner adds a DOI in
-  Zotero or pins an ID.
+- Unmatched papers are in the network as `matched=false` nodes with no edges
+  until the owner adds a DOI in Zotero or pins an ID.
 - `openalex.lock` lines for citekeys no longer in the bibliography are kept,
   since a dormant item may return.

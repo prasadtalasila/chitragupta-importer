@@ -35,6 +35,7 @@ a list is joined with `; ` (GEXF attribute values cannot be lists).
 | `title`, `authors` (first three), `venue`, `doi`, `oa_url` | external | OpenAlex | the paper has no bibliography entry; `oa_url` is where to read it |
 | `maybe_corpus` | external | importer | the title equals an unmatched corpus paper's; do not suggest it |
 | `matched`, `unmatched_reason`, `missing_fields`, `candidates` | corpus | importer | why a citekey has no edges, and what would fix it |
+| `same_work_as` | corpus | importer | which citekey holds the same OpenAlex work |
 
 Not stored, because a reader derives them from the edges: how many corpus
 papers cite or are cited by a node, whether an outside paper is cited or

@@ -257,7 +257,8 @@ $0.10 plus its searches; the daily budget is $1. The summary prints the
 requests made and the estimated cost. The importer makes at most one request
 per second (`--request-interval`, never below 1), and a rerun answers from
 the cache: single works and ID batches stay fresh for 180 days, citing lists
-and searches for 30. `--refresh` fetches everything again.
+and searches for 30, and a work OpenAlex did not have is asked for again
+after 7. `--refresh` fetches everything again.
 
 Papers the summary lists as unmatched have no OpenAlex work yet. Add the DOI
 in Zotero and import again, or pin the ID: add a line

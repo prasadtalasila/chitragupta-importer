@@ -60,8 +60,9 @@ bibliography. Not run in CI, since the library is private; never commit
 its output.
 
 For a change to OpenAlex matching or to the bounds, also run the
-benchmark, which makes three cold builds (about 75 minutes, and it spends
-the OpenAlex budget) with `OPENALEX_API_KEY` set:
+benchmark, which makes three cold builds with `OPENALEX_API_KEY` set. They
+take one to two hours, and about $0.6 of the daily budget; run it on a day
+without another cold build:
 
 ```bash
 uv run python scripts/benchmark_network.py --merge-duplicates ~/Zotero
