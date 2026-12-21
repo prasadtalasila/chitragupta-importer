@@ -105,6 +105,19 @@ by the most significant change in a release:
 - **MAJOR:** a change to the `papers/` output format, the
   `citekeys.lock` format, or an existing CLI option's shape.
 
+## Releasing
+
+Publishing a GitHub Release runs `.github/workflows/release.yml`, which
+tests, builds and uploads the package to PyPI. The release tag must be
+`v` followed by the version in `pyproject.toml`; otherwise nothing is
+uploaded. PyPI never accepts the same version twice, so a faulty release
+needs a new version. Write the release notes from
+`.github/RELEASE_TEMPLATE.md`.
+
+The upload uses PyPI trusted publishing, so no token is stored. The PyPI
+project must list this repository, the workflow `release.yml` and the
+environment `pypi` as its trusted publisher.
+
 ## Code standards
 
 ruff (`pyproject.toml`) and pylint (`.pylintrc`) enforce style. Run them
