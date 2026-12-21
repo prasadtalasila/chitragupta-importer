@@ -59,6 +59,17 @@ rate and, per field, how many frozen entries differ from the existing
 bibliography. Not run in CI, since the library is private; never commit
 its output.
 
+For a change to OpenAlex matching or to the bounds, also run the
+benchmark, which makes three cold builds (about 75 minutes, and it spends
+the OpenAlex budget) with `OPENALEX_API_KEY` set:
+
+```bash
+uv run python scripts/benchmark_network.py --merge-duplicates ~/Zotero
+```
+
+It prints one aggregate line per bound (50, 100, 200). Like the check
+above it is private and not run in CI; never commit its output.
+
 Claim something passes only after seeing it pass.
 
 ## Shipping
@@ -108,6 +119,10 @@ opened read-only. A citekey, once written to `papers/citekeys.lock`,
 never moves to another paper. It changes spelling only once, when it is
 longer than 30 characters: the old spelling stays reserved and the
 rename is recorded in `papers/renames.lock` and the bibliography's
-`cg-renames` block. The design is in
-`docs/superpowers/specs/2026-11-13-zotero-importer-design.md` and
-`docs/superpowers/specs/2026-11-24-citekey-renames-design.md`.
+`cg-renames` block. The `network` command, and only it, also writes
+`papers/citation-network.gexf`, `papers/openalex.lock` and
+`papers/.openalex-cache/`, inside the same directory; a failed network run
+leaves only the cache. The design is in
+`docs/superpowers/specs/2026-11-13-zotero-importer-design.md`,
+`docs/superpowers/specs/2026-11-24-citekey-renames-design.md` and
+`docs/superpowers/specs/2026-12-21-citation-network-design.md`.
