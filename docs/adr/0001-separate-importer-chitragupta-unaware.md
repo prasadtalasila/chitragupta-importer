@@ -6,7 +6,8 @@ package, which writes a `papers/` directory (`bibliography.bib` plus
 the importer exists, keeps its one-reader rule for bibliographic data, and is
 insulated from reference managers' schema changes, which land on this
 package's release cadence instead. The output is a diffable artefact a person
-can review before `corpus sync`.
+can review before `corpus sync`. (Amended by ADR-0010: chitragupta also
+reads the optional `citation-network.gexf`.)
 
 ## Considered Options
 
