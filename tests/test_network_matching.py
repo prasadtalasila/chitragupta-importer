@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 from chitragupta_importer.network.corpus import Corpus, CorpusPaper
+from chitragupta_importer.network.lock import format_openalex_lock, parse_openalex_lock
 from chitragupta_importer.network.matching import match_corpus
 from chitragupta_importer.network.works import Work
 
@@ -46,8 +47,10 @@ class Stub:
     def __init__(self, works=None, searches=None):
         self.works = works or {}
         self.searches = searches or {}
+        self.requested = []
 
     def work(self, ref):
+        self.requested.append(ref)
         return self.works.get(ref)
 
     def search_title(self, title):
@@ -55,8 +58,16 @@ class Stub:
 
 
 def run(papers, lock=None, **stub):
+    return run_with(Stub(**stub), papers, lock)[0]
+
+
+def run_with(client, papers, lock=None):
     corpus = Corpus(tuple(papers), {}, "")
-    return match_corpus(corpus, lock or {}, Stub(**stub))
+    return match_corpus(corpus, lock or {}, client), client
+
+
+def assert_lock_reparses(result):
+    parse_openalex_lock(format_openalex_lock(result.lock))
 
 
 def test_lock_wins_over_new_match():
@@ -76,10 +87,12 @@ def test_merged_lock_id_is_rewritten():
     assert result.lock == {"a": "W9"}
     assert result.rewrites == 1
     assert result.works["a"].id == "W9"
+    assert result.how == {"a": "pinned"}
 
 
 def test_lock_id_gone():
-    result = run([paper("a")], {"a": "W1", "gone": "W2"})
+    result, client = run_with(Stub(), [paper("a")], {"a": "W1", "gone": "W2"})
+    assert client.requested == ["W1"]
     assert result.unmatched["a"].reason == "lock-id-gone"
     assert result.lock == {"a": "W1", "gone": "W2"}
 
@@ -148,3 +161,42 @@ def test_same_work_between_new_matches_first_citekey_wins():
     assert "a" in result.works
     assert result.unmatched["b"].reason == "same-work"
     assert result.unmatched["b"].holder == "a"
+
+
+def test_dormant_lock_line_is_not_fetched():
+    _, client = run_with(Stub(works={"W1": work("W1")}), [paper("a")], {"a": "W1", "z": "W5"})
+    assert client.requested == ["W1"]
+
+
+def test_new_match_onto_dormant_lock_id_is_same_work():
+    result = run(
+        [paper("a", doi="10.1/x")],
+        {"z": "W1"},
+        works={"doi:10.1/x": work("W1", "Title a")},
+    )
+    assert result.unmatched["a"].reason == "same-work"
+    assert result.unmatched["a"].holder == "z"
+    assert result.lock == {"z": "W1"}
+    assert_lock_reparses(result)
+
+
+def test_rewrite_onto_id_held_by_corpus_paper_is_refused():
+    result = run(
+        [paper("a"), paper("b")],
+        {"a": "W1", "b": "W9"},
+        works={"W1": work("W9"), "W9": work("W9")},
+    )
+    assert result.unmatched["a"].holder == "b"
+    assert result.lock == {"a": "W1", "b": "W9"}
+    assert result.rewrites == 0
+    assert "a" not in result.works
+    assert_lock_reparses(result)
+
+
+def test_rewrite_onto_id_held_by_dormant_line_is_refused():
+    result = run([paper("a")], {"a": "W1", "z": "W9"}, works={"W1": work("W9")})
+    assert result.unmatched["a"].reason == "same-work"
+    assert result.unmatched["a"].holder == "z"
+    assert result.lock == {"a": "W1", "z": "W9"}
+    assert result.rewrites == 0
+    assert_lock_reparses(result)

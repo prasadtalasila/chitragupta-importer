@@ -30,25 +30,29 @@ class MatchResult:
     unmatched: dict[str, Unmatched] = field(default_factory=dict)
     lock: dict[str, str] = field(default_factory=dict)
     rewrites: int = 0
+    holders: dict[str, str] = field(default_factory=dict, repr=False)
 
 
 def _claim(result: MatchResult, paper: CorpusPaper, work: Work, how: str) -> bool:
-    """Give the work to the paper, or record `same-work` when it is held."""
-    holder = next((k for k, w in result.works.items() if w.id == work.id), "")
-    if holder:
+    """Give the work to the paper, or record `same-work` when another line holds it."""
+    holder = result.holders.get(work.id, paper.citekey)
+    if holder != paper.citekey:
         result.unmatched[paper.citekey] = Unmatched("same-work", paper.missing, holder=holder)
         return False
+    result.holders[work.id] = paper.citekey
     result.works[paper.citekey] = work
     result.how[paper.citekey] = how
     return True
 
 
 def _match_locked(paper: CorpusPaper, client: OpenAlexClient, result: MatchResult) -> None:
+    """Resolve a pinned paper; rewrite its line when OpenAlex merged the work."""
     locked = result.lock[paper.citekey]
     work = client.work(locked)
     if work is None:
         result.unmatched[paper.citekey] = Unmatched("lock-id-gone", paper.missing)
     elif _claim(result, paper, work, "pinned") and work.id != locked:
+        del result.holders[locked]
         result.lock[paper.citekey] = work.id
         result.rewrites += 1
 
@@ -71,6 +75,7 @@ def _fetch_by_id(paper: CorpusPaper, client: OpenAlexClient) -> tuple[Work | Non
 
 
 def _search(paper: CorpusPaper, client: OpenAlexClient, had_id: bool, result: MatchResult) -> None:
+    """Search by title; accept exactly one agreeing candidate."""
     key = paper.citekey
     if not (paper.title and paper.first_surname):
         result.unmatched[key] = Unmatched("missing-fields", paper.missing)
@@ -102,7 +107,7 @@ def _match_new(paper: CorpusPaper, client: OpenAlexClient, result: MatchResult) 
 
 def match_corpus(corpus: Corpus, lock: Mapping[str, str], client: OpenAlexClient) -> MatchResult:
     """Match every corpus paper: locked ones first, then DOI, arXiv, search."""
-    result = MatchResult(lock=dict(lock))
+    result = MatchResult(lock=dict(lock), holders={v: k for k, v in lock.items()})
     for paper in corpus.papers:
         if paper.citekey in lock:
             _match_locked(paper, client, result)
