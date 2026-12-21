@@ -1,14 +1,47 @@
 name: Release
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+    paths: [pyproject.toml]
 
 permissions:
   contents: read
 
+concurrency:
+  group: release
+
 jobs:
+  # Only a new major or minor version (x.y.0) is released.
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+      - name: Decide whether to release
+        id: version
+        run: |
+          version="$(uv version --short)"
+          tag="$(git ls-remote --tags origin "refs/tags/v$version")"
+          release=false
+          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.0$ && -z "$tag" ]]; then
+            test -s "docs/releases/v$version.md"
+            release=true
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "Version $version, release: $release" >> "$GITHUB_STEP_SUMMARY"
+
   build:
+    needs: check
+    if: needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -17,15 +50,6 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.14.0"
-      - name: Check that the tag matches the package version
-        env:
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          version="$(uv version --short)"
-          if [ "$TAG" != "v$version" ]; then
-            echo "::error::Release tag $TAG does not match package version $version"
-            exit 1
-          fi
       - name: Install
         run: uv sync --locked
       - name: Test
@@ -55,3 +79,22 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  # Last, so that a GitHub Release only appears once PyPI has the package.
+  github-release:
+    needs: [check, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Create the tag and the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.check.outputs.version }}
+        run: |
+          notes="docs/releases/$TAG.md"
+          tail -n +2 "$notes" | gh release create "$TAG" --target "$GITHUB_SHA" \
+            --title "$(sed -n '1s/^# //p' "$notes")" --notes-file -

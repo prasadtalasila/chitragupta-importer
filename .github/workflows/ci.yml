@@ -22,5 +22,12 @@ jobs:
         run: uv run pytest --cov --cov-report=term-missing
       - name: Lint
         run: uv run ruff check . && uv run ruff format --check . && uv run pylint src tests
+      - name: Check that a major or minor version has release notes
+        run: |
+          version="$(uv version --short)"
+          if [[ "$version" == *.0 && ! -s "docs/releases/v$version.md" ]]; then
+            echo "::error::Write docs/releases/v$version.md from .github/RELEASE_TEMPLATE.md"
+            exit 1
+          fi
       - name: Build
         run: uv build

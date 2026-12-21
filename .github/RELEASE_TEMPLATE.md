@@ -1,9 +1,10 @@
 # Release notes template
 
-GitHub has no hook that picks this file up automatically -- copy everything
-below the horizontal rule into the GitHub Release body by hand when cutting
-a release, leaving this preamble behind. The git tag message is not the
-release notes. For how the version number itself is chosen, see
+Copy everything below the horizontal rule into `docs/releases/v<version>.md`
+in the pull request that raises the major or minor version, leaving this
+preamble behind. `.github/workflows/release.yml` publishes that file: its
+first line becomes the release title and the rest the release body.
+For how the version number is chosen, see
 [PROJECT.md](https://github.com/prasadtalasila/chitragupta-importer/blob/main/PROJECT.md),
 "Versioning" (absolute, so it still resolves if this preamble
 is pasted somewhere by accident).
