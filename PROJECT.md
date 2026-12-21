@@ -107,12 +107,18 @@ by the most significant change in a release:
 
 ## Releasing
 
-Publishing a GitHub Release runs `.github/workflows/release.yml`, which
-tests, builds and uploads the package to PyPI. The release tag must be
-`v` followed by the version in `pyproject.toml`; otherwise nothing is
-uploaded. PyPI never accepts the same version twice, so a faulty release
-needs a new version. Write the release notes from
-`.github/RELEASE_TEMPLATE.md`.
+Only major and minor versions are released; a patch version reaches PyPI
+with the next one. A pull request that raises the major or minor version
+also adds `docs/releases/v<version>.md`, written by the coding agent from
+`.github/RELEASE_TEMPLATE.md` and the changes since the last release. CI
+fails without it. Review the notes with the pull request: they are
+published as they stand.
+
+Merging it runs `.github/workflows/release.yml`, which tests and builds the
+package, uploads it to PyPI, then creates the tag and the GitHub Release.
+Never create either by hand. If a job fails, re-run the failed jobs. PyPI
+never accepts the same version twice, so a faulty release needs a new
+version.
 
 The upload uses PyPI trusted publishing, so no token is stored. The PyPI
 project must list this repository, the workflow `release.yml` and the
