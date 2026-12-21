@@ -193,6 +193,12 @@ def test_rewrite_onto_id_held_by_corpus_paper_is_refused():
     assert_lock_reparses(result)
 
 
+def test_live_citekey_holds_its_id_over_a_later_renamed_line():
+    result = run([paper("aaa")], {"aaa": "W1", "zzz": "W1"}, works={"W1": work("W1")})
+    assert result.how == {"aaa": "pinned"}
+    assert not result.unmatched
+
+
 def test_rewrite_onto_id_held_by_dormant_line_is_refused():
     result = run([paper("a")], {"a": "W1", "z": "W9"}, works={"W1": work("W9")})
     assert result.unmatched["a"].reason == "same-work"

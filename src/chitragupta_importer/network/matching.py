@@ -108,6 +108,10 @@ def _match_new(paper: CorpusPaper, client: OpenAlexClient, result: MatchResult) 
 def match_corpus(corpus: Corpus, lock: Mapping[str, str], client: OpenAlexClient) -> MatchResult:
     """Match every corpus paper: locked ones first, then DOI, arXiv, search."""
     result = MatchResult(lock=dict(lock), holders={v: k for k, v in lock.items()})
+    # A rename leaves the old line holding the live citekey's ID; the live one holds it.
+    for paper in corpus.papers:
+        if paper.citekey in lock:
+            result.holders[lock[paper.citekey]] = paper.citekey
     for paper in corpus.papers:
         if paper.citekey in lock:
             _match_locked(paper, client, result)

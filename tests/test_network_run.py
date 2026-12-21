@@ -116,6 +116,19 @@ def test_summary_counts(tmp_path):
     assert plan.lock == "a\tW1\nb\tW2\n"
 
 
+def test_renamed_paper_stays_pinned_on_the_next_run(tmp_path):
+    bibliography = entry("aaa") + "\n@comment{cg-renames v1\nzzz\taaa\n}\n"
+    responses = {"works/W1?": json_response(work_json("W1")), "cites:W1": ids()}
+    lock = "zzz\tW1\n"
+    for _ in range(2):
+        client = make_client(tmp_path, responses=responses)
+        plan, summary = plan_network(bibliography, lock, client, Bounds(), TODAY)
+        assert summary.matched == {"pinned": 1}
+        assert not summary.unmatched
+        lock = plan.lock
+    assert lock == "aaa\tW1\nzzz\tW1\n"
+
+
 def test_write_failure_raises_write_failed(tmp_path):
     papers = papers_dir(tmp_path, [A, B])
     (papers / NETWORK).mkdir()
