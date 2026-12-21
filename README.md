@@ -6,6 +6,14 @@ storage) and writes one consistent `papers/` directory for
 reads only that directory and never learns the importer exists.
 Zotero is the first supported reference manager.
 
+## Install
+
+With [uv](https://docs.astral.sh/uv/) installed:
+
+```bash
+uv tool install chitragupta-importer
+```
+
 ## Usage
 
 Find the Zotero data directory (it holds `zotero.sqlite` and `storage/`)
@@ -140,7 +148,7 @@ in `cg-collections`; the name table (a `@comment{cg-collections v1 ...}`
 block at the top) gives each slug path its collection's own name.
 
 The design is in
-[docs/superpowers/specs/2026-11-13-zotero-importer-design.md](docs/superpowers/specs/2026-11-13-zotero-importer-design.md).
+[docs/superpowers/specs/2026-11-13-zotero-importer-design.md](https://github.com/prasadtalasila/chitragupta-importer/blob/main/docs/superpowers/specs/2026-11-13-zotero-importer-design.md).
 
 ## Citation network
 
@@ -228,4 +236,4 @@ A pinned ID is never searched for again.
 
 ## Development
 
-Setup and maintenance are described in [DEVELOPER.md](DEVELOPER.md).
+Setup and maintenance are described in [DEVELOPER.md](https://github.com/prasadtalasila/chitragupta-importer/blob/main/DEVELOPER.md).
