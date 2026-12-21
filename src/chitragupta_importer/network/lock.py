@@ -54,12 +54,14 @@ def format_openalex_lock(lock: Mapping[str, str]) -> str:
 def carry_renames(lock: Mapping[str, str], renames: Mapping[str, str]) -> dict[str, str]:
     """Give each renamed citekey's last successor the old citekey's ID.
 
-    The old line stays. A successor that already has a line keeps it, and a
-    chain that loops carries nothing.
+    The old line stays. A successor that already has a line keeps it. The
+    nearest predecessor with a line supplies the ID. A chain that loops
+    carries nothing.
     """
+    chains = {old: _chain(renames, old) for old in sorted(lock)}
     carried = dict(lock)
-    for old in sorted(lock):
-        successors = _chain(renames, old)
-        if successors and successors[-1] not in renames:
-            carried.setdefault(successors[-1], lock[old])
+    for old in sorted(chains, key=lambda key: len(chains[key]), reverse=True):
+        last = chains[old][-1:]
+        if last and last[0] not in renames and last[0] not in lock:
+            carried[last[0]] = lock[old]
     return carried

@@ -63,3 +63,11 @@ def test_carry_rename_follows_chain_to_last_successor():
 
 def test_carry_rename_survives_a_cycle():
     assert carry_renames({"a": "W1"}, {"a": "b", "b": "a"}) == {"a": "W1"}
+
+
+@pytest.mark.parametrize(
+    "renames", [{"a": "b", "b": "c"}, {"b": "c", "a": "b"}], ids=["forward", "reversed"]
+)
+def test_carry_rename_uses_nearest_predecessor_with_a_line(renames):
+    carried = carry_renames({"a": "W1", "b": "W2"}, renames)
+    assert carried == {"a": "W1", "b": "W2", "c": "W2"}
