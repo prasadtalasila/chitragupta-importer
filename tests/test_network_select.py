@@ -25,16 +25,36 @@ def test_corpus_edges_direction():
 
 
 def test_min_links_per_side():
-    m = matches(a=work("W1", ["X"]), b=work("W2", ["X"]))
-    x = work("X")
-    y = work("Y", ["W1", "W2"])
-    sel = select(m, {}, pool(x), pool(y), Bounds(min_links=3))
+    m = matches(a=work("W1", ["X"]), b=work("W2", ["X"]), c=work("W3"))
+    both = work("X", ["W1", "W3"])
+    sel = select(m, {}, pool(both), pool(both), Bounds(min_links=3))
     assert not sel.external
     assert not sel.edges
-    assert sel.seen == (1, 1)
-    sel = select(m, {}, pool(x), pool(y), Bounds(min_links=2))
+    sel = select(m, {}, pool(both), pool(both), Bounds(min_links=2))
+    assert list(sel.external) == ["X"]
+
+
+def test_rank_more_links_beats_higher_count():
+    m = matches(a=work("W1", ["X1", "X2"]), b=work("W2", ["X1"]))
+    cited = pool(work("X1", count=1), work("X2", count=99))
+    sel = select(m, {}, cited, {}, Bounds(max_cited=1, min_links=1))
+    assert list(sel.external) == ["X1"]
+
+
+def test_kept_node_keeps_edges_of_its_other_side():
+    m = matches(
+        a=work("W1", ["Y", "X"]),
+        b=work("W2", ["X"]),
+        c=work("W3", ["X"]),
+        d=work("W4"),
+        e=work("W5"),
+    )
+    y = work("Y", ["W1", "W2", "W3", "W4", "W5"])
+    x = work("X", ["W4"])
+    sel = select(m, {}, pool(x), pool(y, x), Bounds(max_cited=1, max_citing=1, min_links=3))
     assert set(sel.external) == {"X", "Y"}
-    assert sel.edges == [("Y", "a"), ("Y", "b"), ("a", "X"), ("b", "X")]
+    assert ("a", "Y") in sel.edges
+    assert ("X", "d") in sel.edges
 
 
 def test_rank_ties_by_global_count_then_id():
@@ -50,9 +70,8 @@ def test_alias_by_doi_moves_edges_to_corpus():
     twin2 = work("X", doi="10.1/a")
     citing = pool(work("Y", ["W9", "W2"]), twin2)
     sel = select(m, {}, pool(twin), citing, Bounds(min_links=1))
-    assert not set(sel.external) & {"W9", "X"}
-    assert ("b", "a") in sel.edges
-    assert ("a", "a") not in sel.edges
+    assert list(sel.external) == ["Y"]
+    assert sel.edges == [("Y", "a"), ("Y", "b"), ("b", "a")]
 
 
 def test_paper_on_both_sides_is_one_node():

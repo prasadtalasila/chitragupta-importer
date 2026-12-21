@@ -108,9 +108,10 @@ def select(
     kept_cited = _top(cited_pool, cited_by, bounds, bounds.max_cited)
     kept_citing = _top(citing, citing_of, bounds, bounds.max_citing)
     edges = _corpus_edges(matches, alias)
-    edges |= {(c, x) for x in kept_cited for c in cited_by[x]}
-    edges |= {(y, c) for y in kept_citing for c in citing_of[y]}
-    external = {i: cited_pool.get(i) or citing[i] for i in (*kept_cited, *kept_citing)}
+    kept = dict.fromkeys((*kept_cited, *kept_citing))
+    edges |= {(c, i) for i in kept for c in cited_by.get(i, ())}
+    edges |= {(i, c) for i in kept for c in citing_of.get(i, ())}
+    external = {i: cited_pool.get(i) or citing[i] for i in kept}
     return Selection(
         external=external,
         edges=sorted(edges),
