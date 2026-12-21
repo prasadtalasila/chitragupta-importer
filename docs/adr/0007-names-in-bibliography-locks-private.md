@@ -6,7 +6,9 @@ gauges", so chitragupta needs collection names. They go in a
 (slug path, tab, the collection's own name), not in `collections.lock`.
 chitragupta reads neither `citekeys.lock` nor `collections.lock`: the bibliography
 plus `files/` stays a self-contained input that cannot drift from a sidecar,
-and the locks stay free to change shape with the importer.
+and the locks stay free to change shape with the importer. (Amended by
+ADR-0010: the citation network is a separate, optional file, stamped with the
+bibliography's hash; `openalex.lock` is private like the other locks.)
 
 ## Considered Options
 

@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.14.0"
+      - name: Install
+        run: uv sync --locked
+      - name: Test
+        run: uv run pytest --cov --cov-report=term-missing
+      - name: Lint
+        run: uv run ruff check . && uv run ruff format --check . && uv run pylint src tests
+      - name: Build
+        run: uv build

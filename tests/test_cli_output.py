@@ -1,6 +1,7 @@
 """The command line's help, its rich summary and its refusals, as plain text off a terminal."""
 
 import pytest
+import rich_click.rich_click
 from click.testing import CliRunner
 from run_fixture import NEWER, OLDER, SMITH, build, row
 from zotero_fixture import ZoteroFixture
@@ -12,8 +13,11 @@ ANSI = "\x1b["
 
 @pytest.fixture(autouse=True)
 def _no_forced_colour(monkeypatch):
-    for name in ("FORCE_COLOR", "TTY_COMPATIBLE", "TTY_INTERACTIVE"):
+    names = ("FORCE_COLOR", "PY_COLORS", "GITHUB_ACTIONS", "TTY_COMPATIBLE", "TTY_INTERACTIVE")
+    for name in names:
         monkeypatch.delenv(name, raising=False)
+    # rich-click reads these variables once, at import, into FORCE_TERMINAL.
+    monkeypatch.setattr(rich_click.rich_click, "FORCE_TERMINAL", None)
 
 
 def test_group_help_shows_examples():

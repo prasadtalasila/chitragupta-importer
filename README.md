@@ -76,6 +76,10 @@ chitragupta-importer zotero --data-dir ~/Zotero --out papers --merge-duplicates
  Every later import run (no --bootstrap; the locks hold the citekeys):
    chitragupta-importer zotero --data-dir ~/Zotero --out papers \
        --merge-duplicates
+
+ Build the citation network from the imported bibliography
+ (OPENALEX_API_KEY must be set):
+   chitragupta-importer network --out papers
 ```
 
 An import run reads the personal library only; `zotero.sqlite` is opened
@@ -176,6 +180,90 @@ block at the top) gives each slug path its collection's own name.
 
 The design is in
 [docs/superpowers/specs/2026-11-13-zotero-importer-design.md](docs/superpowers/specs/2026-11-13-zotero-importer-design.md).
+
+## Citation network
+
+`chitragupta-importer network` builds the citation network of the papers in
+`papers/bibliography.bib` from [OpenAlex](https://openalex.org), after an
+import run. It writes three things, all inside `--out`:
+
+- `citation-network.gexf`: the network, as GEXF. chitragupta reads it.
+- `openalex.lock`: the OpenAlex work ID matched to each citekey.
+- `.openalex-cache/`: the cached OpenAlex responses. A failed run writes
+  neither of the other two and leaves only this.
+
+OpenAlex needs a free API key from <https://openalex.org/settings/api>.
+Put it in the environment as `OPENALEX_API_KEY`; the importer reads it from
+there only. Never commit it.
+
+```bash
+export OPENALEX_API_KEY=...
+chitragupta-importer network --out papers
+```
+
+`chitragupta-importer network --help`:
+
+```text
+ Usage: chitragupta-importer network [OPTIONS]
+
+ Build the OpenAlex citation network of the imported papers as GEXF.
+ Reads bibliography.bib under --out, writes citation-network.gexf and
+ openalex.lock beside it, and prints a summary. Needs OPENALEX_API_KEY in the
+ environment. A refused run writes nothing and exits 1.
+
+╭─ Locations ──────────────────────────────────────────────────────────────────╮
+│ *  --out  DIRECTORY  Papers directory holding bibliography.bib; the network, │
+│                      its lock and the response cache are written inside it.  │
+│                      [required]                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ Bounds ─────────────────────────────────────────────────────────────────────╮
+│ --max-cited             INTEGER RANGE [x>=1]  Most papers cited by the       │
+│                                               library to keep. [default: 50] │
+│ --max-citing            INTEGER RANGE [x>=1]  Most papers citing the library │
+│                                               to keep. [default: 50]         │
+│ --max-citing-per-paper  INTEGER RANGE [x>=1]  Most citing papers to fetch    │
+│                                               for each library paper.        │
+│                                               [default: 50]                  │
+│ --min-links             INTEGER RANGE [x>=1]  Fewest links to the library an │
+│                                               outside paper needs to be      │
+│                                               kept. [default: 3]             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OpenAlex ───────────────────────────────────────────────────────────────────╮
+│ --request-interval  FLOAT RANGE [x>=1.0]  Seconds between OpenAlex requests; │
+│                                           at least 1. [default: 1.0]         │
+│ --refresh                                 Ignore the response cache and      │
+│                                           fetch again.                       │
+│ --mailto            TEXT                  Contact email sent to OpenAlex for │
+│                                           its polite pool.                   │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ Options ────────────────────────────────────────────────────────────────────╮
+│ --help  Show this message and exit.                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+The network holds the library's papers, the outside papers they cite and the
+outside papers that cite them. Four bounds keep it small:
+
+| Option | Default | Bounds |
+| :--- | :--- | :--- |
+| `--max-cited` | 50 | outside papers cited by the library |
+| `--max-citing` | 50 | outside papers citing the library |
+| `--max-citing-per-paper` | 50 | citing papers fetched per library paper |
+| `--min-links` | 3 | links to the library an outside paper needs |
+
+OpenAlex prices requests by kind: looking up one work is free, a list costs
+$0.10 per 1,000 requests and a search $1 per 1,000. A cold build costs about
+$0.10 plus its searches; the daily budget is $1. The summary prints the
+requests made and the estimated cost. The importer makes at most one request
+per second (`--request-interval`, never below 1), and a rerun answers from
+the cache: single works and ID batches stay fresh for 180 days, citing lists
+and searches for 30, and a work OpenAlex did not have is asked for again
+after 7. `--refresh` fetches everything again.
+
+Papers the summary lists as unmatched have no OpenAlex work yet. Add the DOI
+in Zotero and import again, or pin the ID: add a line
+`<citekey><TAB><work ID>` (for example `W2741809807`) to `openalex.lock`.
+A pinned ID is never searched for again.
 
 ## Install and develop
 
