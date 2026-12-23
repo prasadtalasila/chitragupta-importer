@@ -4,8 +4,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 
-from bibtexparser.bparser import BibTexParser
-
+from chitragupta_importer.bibfile import parse_bibtex
 from chitragupta_importer.normalise import normal_doi
 
 _DOI_URL = re.compile(r"doi\.org/(10\.\S+)", re.IGNORECASE)
@@ -92,8 +91,7 @@ def _renames(comments: list[str]) -> dict[str, str]:
         lines = comment.strip().splitlines()
         if lines and lines[0].strip() == _RENAMES_HEADER:
             for line in lines[1:]:
-                # bibtexparser expands the tab; citekeys hold no whitespace.
-                old, _, new = line.strip().partition(" ")
+                old, _, new = line.strip().partition("\t")
                 if new:
                     renames[old] = new.strip()
     return renames
@@ -101,11 +99,10 @@ def _renames(comments: list[str]) -> dict[str, str]:
 
 def read_corpus(text: str) -> Corpus:
     """Read the bibliography text into its papers, renames and hash."""
-    parser = BibTexParser(common_strings=True, ignore_nonstandard_types=False)
-    database = parser.parse(text)
-    papers = sorted(map(_paper, database.entries), key=lambda paper: paper.citekey)
+    parsed = parse_bibtex(text)
+    papers = sorted(map(_paper, parsed.entries), key=lambda paper: paper.citekey)
     return Corpus(
         papers=tuple(papers),
-        renames=_renames(database.comments),
+        renames=_renames(parsed.comments),
         sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(),
     )

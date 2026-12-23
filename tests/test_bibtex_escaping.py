@@ -2,11 +2,10 @@
 
 import re
 
-import bibtexparser
 import pytest
-from bibtexparser.bparser import BibTexParser
 from test_bibtex import fields_of, item
 
+from chitragupta_importer.bibfile import parse_bibtex
 from chitragupta_importer.bibtex import render_bibliography, render_entry, render_name_table
 
 
@@ -85,13 +84,12 @@ def test_specials_round_trip():
     ]
     table = render_name_table([("paired", "Paired {X}"), ("lone", "Lone { brace } }")])
     text = render_bibliography([table], entries)
-    database = bibtexparser.loads(text, BibTexParser(common_strings=True))
+    database = parse_bibtex(text)
     assert [e["ID"] for e in database.entries] == ["a", "b"]
     assert unescape(database.entries[0]["title"]) == title
     assert unescape(database.entries[1]["booktitle"]) == "P {Q"
-    # bibtexparser expands tabs in comments; the table block parses back whole.
-    table_text = "cg-collections v1\npaired\tPaired \\{X\\}\nlone\tLone \\{ brace \\}  \n"
-    assert database.comments == [table_text.expandtabs()]
+    table_text = "cg-collections v1\npaired\tPaired \\{X\\}\nlone\tLone \\{ brace \\}"
+    assert database.comments == [table_text]
 
 
 def test_name_table_block():
@@ -114,7 +112,7 @@ def test_unpaired_braces_in_url_and_doi_percent_encoded():
         render_entry("b", item(url="http://x.example/{c}%20#d_e", DOI="10.9999/{y}"), []),
         render_entry("c", item(title="After"), []),
     ]
-    database = bibtexparser.loads(render_bibliography([], entries), BibTexParser())
+    database = parse_bibtex(render_bibliography([], entries))
     assert [e["ID"] for e in database.entries] == ["a", "b", "c"]
     a, b = database.entries[0], database.entries[1]
     assert (a["url"], a["doi"]) == ("http://x.example/a%7Db", "10.9999/x%7B")

@@ -17,9 +17,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 
-from bibtexparser.bparser import BibTexParser
-
 from chitragupta_importer import normalise
+from chitragupta_importer.bibfile import parse_bibtex
 from chitragupta_importer.citekeys import citekey_problem, export_stem
 from chitragupta_importer.model import Item, Library
 from chitragupta_importer.pdfs import LeftOutReason, main_pdf
@@ -150,8 +149,7 @@ def _own_pdfs(item: Item, survivor_pdfs: Mapping[str, Set[str]]) -> Set[str]:
 
 
 def _read_entries(existing: Path) -> list[dict[str, str]]:
-    parser = BibTexParser(common_strings=True, ignore_nonstandard_types=False)
-    return parser.parse(existing.read_text(encoding="utf-8")).entries
+    return parse_bibtex(existing.read_text(encoding="utf-8")).entries
 
 
 def _refusals(

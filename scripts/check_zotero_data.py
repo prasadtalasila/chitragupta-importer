@@ -26,8 +26,7 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
-from bibtexparser.bparser import BibTexParser
-
+from chitragupta_importer.bibfile import parse_bibtex
 from chitragupta_importer.bootstrap import BootstrapRefused
 from chitragupta_importer.citekeys import UnsafeCitekey, export_stem
 from chitragupta_importer.run import DuplicatesFound, ImportRefused, plan_import
@@ -40,9 +39,7 @@ _CLASH_SUFFIX = re.compile(r"-[0-9]+$")
 def _entries(source: Path | str) -> dict[str, dict[str, str]]:
     """The entries of a bibliography file or text, by citekey."""
     text = source.read_text(encoding="utf-8") if isinstance(source, Path) else source
-    parser = BibTexParser(common_strings=True, ignore_nonstandard_types=False)
-    entries = parser.parse(text).entries
-    return {entry["ID"]: entry for entry in entries}
+    return {entry["ID"]: entry for entry in parse_bibtex(text).entries}
 
 
 def _value(name: str, value: str):
