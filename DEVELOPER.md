@@ -28,3 +28,21 @@ Settings live in `scripts/rc-daemon.env.example`. To change them, copy it to
 `scripts/rc-daemon.env` (gitignored) and edit the copy, or override one
 setting per run: `RC_NAME=other scripts/rc-daemon.sh start`.
 Needs `tmux`, `claude` and `python3` on `PATH`.
+
+### Development container
+
+`docker/` builds a container that runs the daemon above against a bind-mounted
+checkout. The host's `~/.claude/plugins` and `~/.claude/skills` are mounted
+read-only. The login is not shared: run `claude auth login` once inside the
+container; it persists in a Docker volume. The image and repository hold no
+token.
+
+```bash
+cd docker && cp .env.example .env   # set user, uid, gid
+docker compose up -d --build
+docker exec -it chitragupta-importer-claude tmux attach -t chitragupta-importer
+```
+
+The container runs `scripts/rc-daemon.sh` from the mounted checkout, so edits
+to the script apply on `rc-daemon.sh restart`. A git worktree mounted as the
+checkout lacks its main repository's `.git` directory inside the container.
