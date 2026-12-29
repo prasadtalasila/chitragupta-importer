@@ -4,20 +4,17 @@ Implements `../specs/2026-12-29-bib-source-design.md`:
 `chitragupta-importer bib --bib refs.bib --out papers [--dry-run]`, with
 PDFs from OpenAlex's own copies, then arXiv.
 
-Each stage is one pull request and leaves `main` releasable. Each task
-starts with a failing test. A stage is done when the test and lint commands
+All stages are one pull request, released as 0.6.0. Each task starts with a
+failing test. A stage is done when the test and lint commands
 of `PROJECT.md` pass, with coverage at 100%. No stage adds a dependency.
 
-| Stage | Result | Depends on | Version |
-| :--- | :--- | :--- | :--- |
-| 1 | No write can leave `--out` | none | 0.5.1 |
-| 2 | `zotero` keeps entries of another source | 1 | 0.5.2 |
-| 3 | A PDF downloader for two fixed hosts | 1 | 0.5.3 |
-| 4 | Entries matched, metadata merged | none | 0.5.4 |
-| 5 | The `bib` command | 2, 3, 4 | 0.6.0 |
-
-Stages 2, 3 and 4 can be developed in parallel; the version numbers assume
-that they merge in this order. Only 0.6.0 is released.
+| Stage | Result | Depends on |
+| :--- | :--- | :--- |
+| 1 | No write can leave `--out` | none |
+| 2 | `zotero` keeps entries of another source | 1 |
+| 3 | A PDF downloader for two fixed hosts | 1 |
+| 4 | Entries matched, metadata merged | none |
+| 5 | The `bib` command | 2, 3, 4 |
 
 ## Stage 1: close the containment gap
 
@@ -51,12 +48,12 @@ New package `sources/bib/`, not yet called by any command.
 
 - `download.py`: one GET for both hosts. Checks scheme, host, port and user
   info on the URL and on every redirect; takes the allowed redirect hosts
-  and headers from the caller; pacing, size, time and `%PDF-` checks;
+  and headers from the caller; 10-second pacing, size, time and `%PDF-` checks;
   writes through a temporary file.
 - `openalex_pdf.py`: work ID check, URL, `Authorization` header, no
-  redirects, 6-second pacing, short and long 429, rejected key.
-- `arxiv.py`: arXiv ID check, URL, 3-second pacing, stop on 403, and titles
-  from arXiv's API.
+  redirects, short and long 429, rejected key.
+- `arxiv.py`: arXiv ID check, URL, no more requests after a 403, and
+  titles from arXiv's API.
 - `pdf_lock.py`: parse and format `pdfs.lock`; skip a file whose hash
   matches.
 - Tests, with fake transports: the security cases listed in the spec; the
@@ -70,10 +67,10 @@ New package `sources/bib/`, not yet called by any command.
 - `network/works.py`, `client.py`: read those fields; make the selected
   fields a client setting, so `network` cache keys do not change.
 - `sources/bib/match.py`: the spec's own rule, using `raw_author_name`;
-  refuse two entries for one work. Fixtures cover the trial's cases: a
+  skip a second entry for one work. Fixtures cover the trial's cases: a
   series as venue, `\_` in a DOI, `\&`, a two-year gap, a preprint twin
   and an arXiv link to another work.
-- `sources/bib/latex.py`: the command allowlist, else `bibtex._escape`;
+- `latex.py`: the command allowlist, else `bibtex.escape`;
   length limits.
 - `sources/bib/metadata.py`: merge bib and OpenAlex fields, render.
 - `sources/bib/citekeys.py`: freeze safe keys, rename the rest.
@@ -90,7 +87,7 @@ New package `sources/bib/`, not yet called by any command.
 - PDF choice: OpenAlex, then arXiv. When the allowance is spent, write the
   entries that have a PDF and report the rest.
 - `__main__.py`: `bib --bib --out --dry-run`, with an in-memory cache for
-  the dry run. Move the commands apart to stay under 250 lines.
+  the dry run.
 - Summary lines as in the spec.
 - Tests, end to end with fake transports: fresh directory; second run
   downloads nothing; resume after a failure; allowance spent, then resumed;
@@ -101,7 +98,7 @@ New package `sources/bib/`, not yet called by any command.
 
 ## Acceptance
 
-Run by hand before stage 5 merges, on the 33-entry trial bibliography, which
+Run by hand before the pull request opens, on the 33-entry trial bibliography, which
 is not committed. It costs about $0.20.
 
 - 29 entries matched and about 16 PDFs, each opened and its title checked.

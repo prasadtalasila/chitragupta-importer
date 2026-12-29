@@ -1,7 +1,7 @@
 # chitragupta-importer
 
 Reads a reference manager's library (its database and attachment
-storage) and writes one consistent `papers/` directory for
+storage) or a BibTeX file and writes one consistent `papers/` directory for
 [chitragupta](https://github.com/prasadtalasila/chitragupta). chitragupta
 reads only that directory and never learns the importer exists.
 Zotero is the first supported reference manager.
@@ -85,6 +85,11 @@ chitragupta-importer zotero --data-dir ~/Zotero --out papers --merge-duplicates
    chitragupta-importer zotero --data-dir ~/Zotero --out papers \
        --merge-duplicates
 
+ Import a BibTeX file, with PDFs from OpenAlex and arXiv
+ (OPENALEX_API_KEY must be set):
+   chitragupta-importer bib --bib refs.bib --out papers --dry-run
+   chitragupta-importer bib --bib refs.bib --out papers
+
  Build the citation network from the imported bibliography
  (OPENALEX_API_KEY must be set):
    chitragupta-importer network --out papers
@@ -139,6 +144,7 @@ papers/
 │                         `renamed:<citekey>` -> `<citekey>`
 ├── collections.lock      collection ID -> segment slug, parent and name
 ├── renames.lock          old citekey -> successor; written once there is a rename
+├── pdfs.lock             citekey -> source and SHA-256 of each PDF `bib` downloaded
 └── files/
     └── <citekey>.pdf     the item's main PDF
 ```
@@ -149,6 +155,77 @@ block at the top) gives each slug path its collection's own name.
 
 The design is in
 [docs/superpowers/specs/2026-11-13-zotero-importer-design.md](https://github.com/prasadtalasila/chitragupta-importer/blob/main/docs/superpowers/specs/2026-11-13-zotero-importer-design.md).
+
+## BibTeX file
+
+`chitragupta-importer bib` imports a `.bib` file. It looks each entry up in
+[OpenAlex](https://openalex.org) and downloads its PDF from OpenAlex's own
+copies, else from arXiv. No other site is contacted. An entry that OpenAlex
+does not know, or whose PDF neither has, is left out and listed with the
+reason; in a trial on 33 computer science entries, 16 had a PDF.
+
+It needs a free OpenAlex API key in `OPENALEX_API_KEY` (see "Citation
+network" below). Check first, then import:
+
+```bash
+chitragupta-importer bib --bib refs.bib --out papers --dry-run
+chitragupta-importer bib --bib refs.bib --out papers
+```
+
+`chitragupta-importer bib --help`:
+
+```text
+ Usage: chitragupta-importer bib [OPTIONS]
+
+ Import a BibTeX file, with PDFs from OpenAlex and arXiv.
+ Adds to the papers directory the entries that OpenAlex knows and whose PDF
+ OpenAlex or arXiv holds; lists the others with the reason. Never removes an
+ entry, and leaves papers imported from Zotero alone. Needs OPENALEX_API_KEY in
+ the environment; a PDF from OpenAlex costs $0.01 of the free $1 a day.
+ Downloads are 10 seconds apart.
+
+╭─ Locations ──────────────────────────────────────────────────────────────────╮
+│ *  --bib  FILE       BibTeX file to import; only read. [required]            │
+│ *  --out  DIRECTORY  Papers directory to update; created if missing. Nothing │
+│                      is written outside it. [required]                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ Behaviour ──────────────────────────────────────────────────────────────────╮
+│ --dry-run  Look the entries up and print the summary, but download and write │
+│            nothing.                                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ Options ────────────────────────────────────────────────────────────────────╮
+│ --help  Show this message and exit.                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+**Cost and time:** a PDF from OpenAlex costs $0.01 of the free $1 a day, a
+title search $0.001, and arXiv is free. The run prints the cost before it
+downloads. Downloads are 10 seconds apart, so 50 PDFs take over 8 minutes. If
+the day's allowance runs out or the run stops, run the same command again
+later: PDFs already in `papers/` are not downloaded again.
+
+**Fields:** your own values are kept, and OpenAlex fills in missing ones and
+adds `doi`, `oa_url` and `pdf_url`. Only usual BibTeX fields are copied. A
+field that is too long is dropped, and one with a LaTeX command other than
+accents and simple formatting is written as plain text; the summary lists both.
+A `file` field is ignored.
+
+**With Zotero:** `bib` and `zotero` can update the same `papers/`, in either
+order. A paper is the same when its title agrees and a DOI, arXiv ID or PDF is
+shared. Zotero always wins: `bib` skips a paper Zotero gave, and `zotero` takes
+over an entry from a BibTeX file, with its citekey. If another paper has an
+entry's citekey, the entry gets `-1`. `bib` never removes an entry; to remove
+one, delete it from `papers/bibliography.bib`.
+
+**Check yourself:**
+
+- Each PDF keeps its own copyright. Finding it at OpenAlex or arXiv gives you
+  no right to share it.
+- The importer does not compare the title inside a PDF from OpenAlex.
+- A PDF may be a preprint, whose text and page numbers can differ from the
+  version you cite.
+- A citekey with characters such as `:` or `/` is replaced. chitragupta cannot
+  update drafts for these, so the summary lists them to change by hand.
 
 ## Citation network
 

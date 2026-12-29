@@ -38,8 +38,6 @@ A refused run exits 1 and writes no bibliography or lock other than what
 
 - `OPENALEX_API_KEY` is missing or rejected.
 - `--bib` cannot be read, or resolves inside `--out`.
-- Two entries have the same citekey, or end up with the same OpenAlex work
-  or arXiv ID. Both citekeys are listed.
 - `citekeys.lock` lists `bib:` IDs and `bibliography.bib` is missing or
   cannot be parsed: rebuilding would drop those entries.
 
@@ -54,11 +52,14 @@ are, with their PDFs, collections and renames.
   `bibliography.bib`; its citekey stays reserved. An input that still
   holds the entry adds it again.
 - A `zotero` run rebuilds the Zotero entries as before.
-- The same paper (DOI, arXiv ID or PDF hash) keeps one entry, Zotero's. A
-  `bib` run skips it. A `zotero` run drops the bib entry: a new Zotero item
+- The same paper has the same title and shares a DOI, arXiv ID or PDF hash
+  (a `bib` run knows no hash before it downloads). It keeps one entry, and
+  Zotero always wins: a `bib` run skips it. A `zotero` run drops the bib entry: a new Zotero item
   takes over its citekey, and one that already has a key gets a rename.
 - The same citekey for a different paper gives the newcomer a suffix
   (`-1`). No rename is recorded, since the old key is another paper's.
+- Two entries of one bib file that are the same paper: the first is kept, the
+  second is skipped and listed, with no rename.
 - The two sources can come in either order. `zotero --bootstrap` accepts a
   citekey lock that holds only `bib:` IDs (and their pseudo IDs), and
   refuses one with `zotero:` IDs as before. If the old bibliography gives a
@@ -120,7 +121,9 @@ gave 6, one of them not held by OpenAlex, so 16 together.
 
 - The URL is built from a checked ID, never copied from a response.
 - HTTPS only, port 443, no user info, and an exact host name.
-- One download at a time, across both hosts.
+- One request at a time across both hosts, at least 10 seconds apart. In
+  the trial, four parallel downloads were refused after ten files. OpenAlex's
+  metadata requests go to another host and stay one second apart.
 - The body is streamed to a temporary file, at most 100 MiB and 300
   seconds, and must start with `%PDF-`.
 - No cookie or email address is sent. The downloader is separate from the
@@ -135,9 +138,6 @@ Private-address checks are not needed: no host comes from outside input.
 - The API key goes in the `Authorization` header, so it is in no URL or
   error message. It is sent to this host only.
 - Every redirect is rejected; the trial saw none.
-- At least 6 seconds between requests. This is our estimate: in the trial
-  four parallel downloads were refused after ten files, and five more
-  8 seconds apart succeeded.
 - A 429 asking for at most 60 seconds is waited out, up to 5 times. A longer
   one means that the daily allowance is spent (see below).
 - A 401 or 403 stops the run: the key was rejected.
@@ -160,9 +160,8 @@ README says so.
   use that host.
 - A redirect is followed only to `arxiv.org` or `export.arxiv.org`, at most
   3 times, with the checks above applied each time.
-- At least 3 seconds between requests. arXiv states this for its APIs;
-  applying it to PDFs is our conservative choice.
-- No key is sent. A 403 stops the run.
+- No key is sent. After a 403 arXiv is not asked again in this run; the
+  entries that needed it are left out with the reason.
 
 ### Record of downloads
 
@@ -195,8 +194,8 @@ A bib value is LaTeX. It is kept when its braces pair and every command in
 it is an accent, a special letter, an escaped character, `\url` or one of
 `\emph`, `\textit`, `\textbf`, `\textsc`, `\texttt`, `\textsubscript` and
 `\textsuperscript`. Otherwise the whole value is escaped as plain text
-(`bibtex._escape`) and the summary names the entry and field. `url` and
-`doi` use `_encode_unpaired_braces`.
+(`bibtex.escape`) and the summary names the entry and field. `url` and
+`doi` use `encode_unpaired_braces`.
 
 OpenAlex requests add `ids`, `biblio` and `has_content` to the selected
 fields, in this command only, so the `network` command's cache stays valid.
@@ -234,8 +233,8 @@ papers/
 └── files/<citekey>.pdf
 ```
 
-A PDF no entry names is reported as unreferenced. An entry with a matching
-`pdfs.lock` line stays included when OpenAlex no longer matches it.
+A PDF no entry names is reported as unreferenced. An entry imported before
+stays in the bibliography when OpenAlex no longer matches it.
 
 ## Summary
 
@@ -243,7 +242,8 @@ Counts of entries included, by PDF source, and left out, then one line per
 entry to check:
 
 - left out: `no match`, `ambiguous match`, `no PDF at OpenAlex or arXiv`,
-  `arXiv title differs`, `OpenAlex allowance spent`, or the failures of
+  `arXiv title differs`, `OpenAlex allowance spent`, `arXiv refused the
+  request`, or the failures of
   both downloads: `download failed`, `not a PDF`, `rejected redirect`,
   `too large`;
 - arXiv ID taken from the bibliography;
@@ -251,7 +251,9 @@ entry to check:
   numbers may differ from the version cited. OpenAlex does not say which
   version its copy is, so one general line covers those;
 - retracted, by OpenAlex's flag (the entry is still included);
-- renamed citekey, and fields escaped as plain text.
+- skipped: already from the library, or a second copy of a paper;
+- same title as a Zotero entry, but no shared identifier;
+- renamed or suffixed citekey, and fields escaped as plain text.
 
 `--dry-run` queries OpenAlex and arXiv's API, keeping responses in memory,
 and neither downloads nor writes. It names the PDF source of each entry and

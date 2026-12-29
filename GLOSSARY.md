@@ -1,6 +1,6 @@
 # chitragupta-importer
 
-Reads a reference manager's own storage and writes one papers directory
+Reads a reference manager's own storage, or a BibTeX file, and writes one papers directory
 that chitragupta drafts from, without chitragupta knowing where it came
 from.
 
@@ -33,7 +33,8 @@ _Avoid_: paper, reference, document
 
 **Item ID**:
 The reference manager's own stable identifier for an item, together with its
-library, such as `zotero:user/ABCD2345`.
+library, such as `zotero:user/ABCD2345`; for an entry of a BibTeX file, `bib:`
+and its citekey there. It says which source owns an entry.
 _Avoid_: source id, item key
 
 **Collection ID**:
@@ -62,11 +63,15 @@ PDF, else the oldest; it carries the group's collection memberships and
 tags, and the others are reported as duplicates of it.
 _Avoid_: master, canonical item
 
+**BibTeX file**:
+A `.bib` file a person gives the `bib` command to import; it is only read.
+_Avoid_: input bibliography, bibliography (for this file)
+
 ## Import
 
 **Import run**:
-One execution of the importer, reading exactly one library and rewriting
-the papers directory.
+One execution of the importer, reading exactly one library or BibTeX file
+and updating the papers directory.
 _Avoid_: export, sync
 
 **Included item**:
@@ -81,19 +86,20 @@ _Avoid_: skipped item, dropped item
 
 **Papers directory**:
 The directory the importer writes and chitragupta reads: the bibliography,
-the PDFs under `files/`, and the importer's two locks.
+the PDFs under `files/`, and the importer's locks.
 _Avoid_: corpus, output folder, export
 
 **Bibliography**:
 The one BibTeX file the importer writes, `papers/bibliography.bib`.
-_Avoid_: bib, bib file, BibTeX file
+_Avoid_: bib, bib file, BibTeX file (that is the user's input)
 
 **Existing bibliography**:
 A bibliography written before the importer existed, read once by bootstrap
 for the citekeys drafts already cite.
 
 **Entry**:
-One record in the bibliography, made from one included item.
+One record in the bibliography, made from one included item or from one
+entry of a BibTeX file.
 _Avoid_: item, reference
 
 **Consumer**:
@@ -135,6 +141,11 @@ clash suffix assigned once.
 The importer's permanent record of every citekey it has assigned, by item
 ID, in `citekeys.lock`.
 _Avoid_: index, registry, mapping
+
+**PDF lock**:
+The record of every PDF the `bib` command downloaded, by citekey, with its
+source and SHA-256, in `pdfs.lock`.
+_Avoid_: download log, index
 
 **Clash suffix**:
 The `-N` added once to the second and later claimants of the same citekey,
