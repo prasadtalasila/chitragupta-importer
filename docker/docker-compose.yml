@@ -1,0 +1,40 @@
+# Development container for this repository. Setup:
+#   cd docker && cp .env.example .env && $EDITOR .env && docker compose up -d --build
+name: chitragupta-importer
+
+services:
+  claude:
+    build:
+      context: .
+      args:
+        CG_USER: ${CHITRAGUPTA_USER:?set CHITRAGUPTA_USER in docker/.env}
+        CG_UID: ${CHITRAGUPTA_UID:?set CHITRAGUPTA_UID in docker/.env}
+        CG_GID: ${CHITRAGUPTA_GID:?set CHITRAGUPTA_GID in docker/.env}
+    image: chitragupta-importer-claude:latest
+    container_name: chitragupta-importer-claude
+    hostname: chitragupta-importer-claude
+    user: ${CHITRAGUPTA_USER}
+    working_dir: /workspace
+    environment:
+      RC_DIR: /workspace
+      RC_NAME: chitragupta-importer-claude
+      RC_PREFIX: chitragupta-importer-claude
+    volumes:
+      # The checkout, which brings scripts/rc-daemon.sh with it.
+      - ${CHITRAGUPTA_IMPORTER_WORKSPACE:-..}:/workspace
+      # The container's own ~/.claude: log in once inside it (`claude auth
+      # login`); the login persists in this volume. No host token is mounted.
+      - claude-home:/home/${CHITRAGUPTA_USER}/.claude
+      # Host plugins and skills, read-only, shared with the host.
+      - ${CHITRAGUPTA_CLAUDE_HOME:?set CHITRAGUPTA_CLAUDE_HOME in docker/.env}/plugins:/home/${CHITRAGUPTA_USER}/.claude/plugins:ro
+      - ${CHITRAGUPTA_CLAUDE_HOME}/skills:/home/${CHITRAGUPTA_USER}/.claude/skills:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/workspace/scripts/rc-daemon.sh", "status"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  claude-home:

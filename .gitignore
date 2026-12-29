@@ -229,3 +229,6 @@ scripts/rc-daemon.env
 # ignore secrets
 .keys
 .env
+
+# Local settings for docker/docker-compose.yml
+docker/.env
