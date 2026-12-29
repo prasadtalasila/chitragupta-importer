@@ -48,6 +48,25 @@ def test_zotero_takes_over_a_paper_from_the_bib_file(tmp_path):
     assert world.tree() == before
 
 
+def test_html_in_a_zotero_title_does_not_hide_the_paper(tmp_path):
+    world = make_world(tmp_path)
+    title = "Growth of <i>E. coli</i>"
+    fields = {**SHIPS["fields"], "title": title}
+    world.api["doi:10.1000/w1"] = json_response(openalex_work("W1", title=title))
+    import_zotero(build(tmp_path, {**SHIPS, "fields": fields}), world.out)
+    summary = world.run(bibtex(title=r"Growth of \textit{E. coli}", doi="10.1000/w1"))
+    assert len(summary.skipped) == 1 and not summary.sources
+
+
+def test_zotero_key_differs_by_more_than_case_from_a_bib_key(tmp_path):
+    world = make_world(tmp_path)
+    world.run(bibtex("Lovelace_Other_2020", doi="10.1000/w1"))
+    other = {**SHIPS, "fields": {"title": "Other", "date": "2020"}}
+    import_zotero(build(tmp_path, other), world.out)
+    assert f"{OWNER}\tlovelace_other_2020-1\n" in world.read("citekeys.lock")
+    assert world.tree()["files/Lovelace_Other_2020.pdf"] == b"%PDF-openalex"
+
+
 def test_same_title_without_a_shared_identifier_is_noted(tmp_path):
     world = make_world(tmp_path)
     import_zotero(build(tmp_path, NO_DOI), world.out)

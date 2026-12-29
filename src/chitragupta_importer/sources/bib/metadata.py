@@ -10,6 +10,7 @@ from chitragupta_importer.bibtex import (
 )
 from chitragupta_importer.latex import clean, decode, is_safe
 from chitragupta_importer.network.works import Work
+from chitragupta_importer.sources.bib.entries import safe_doi
 from chitragupta_importer.sources.bib.match import Match
 
 _GENERATED = ("file", "cg-collections")
@@ -104,7 +105,7 @@ def _links(match: Match, notes: list[str]) -> dict[str, str]:
     own = match.entry.fields
     links = {
         "url": _link(own.get("url", "")),
-        "doi": encode_unpaired_braces(clean(match.work.doi or match.entry.doi)),
+        "doi": encode_unpaired_braces(safe_doi(clean(match.work.doi)) or match.entry.doi),
         "eprint": match.arxiv,
         "archiveprefix": "arXiv" if match.arxiv else "",
         "oa_url": _link(match.work.oa_url),

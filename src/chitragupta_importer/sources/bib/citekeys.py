@@ -1,24 +1,25 @@
 """The citekey of each BibTeX entry: its own if it is safe, and never another paper's."""
 
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from chitragupta_importer.carried import ExistingEntry
 from chitragupta_importer.citekeys import (
+    BIB_PREFIX,
     MAX_FROZEN_LENGTH,
     RENAMED_PREFIX,
     citekey_problem,
     key_stem,
 )
 from chitragupta_importer.identity import Identifier, link_identifiers
-from chitragupta_importer.inputs import BIB_PREFIX
 from chitragupta_importer.model import Creator, Item
 from chitragupta_importer.sources.bib.entries import BibEntry
 from chitragupta_importer.sources.bib.match import Match
 from chitragupta_importer.sources.bib.pdf_lock import PdfRecord
 
-_BREAKS_BIBTEX = re.compile(r"[\s{},%#\"~=()']")
+_BREAKS_BIBTEX = re.compile(r"[\s{},%#\"~=()'^$]")
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,11 @@ def _usable(citekey: str) -> bool:
     return not unsafe and citekey.isprintable() and len(citekey) <= MAX_FROZEN_LENGTH
 
 
+def _file_name(citekey: str) -> str:
+    """The citekey as a file system that ignores case and Unicode form compares it."""
+    return unicodedata.normalize("NFC", citekey).casefold()
+
+
 def _stem(entry: BibEntry) -> str:
     """The key rule's stem for the entry."""
     names = [name.rpartition(" ") for name in entry.authors[:1]]
@@ -66,8 +72,7 @@ class Citekeys:
         self._lock = dict(lock)
         self._pdfs = pdfs
         self._entries = {entry.citekey: entry for entry in entries}
-        # Compared without case: two such citekeys share one PDF on some file systems.
-        self._used = {key.casefold() for key in [*lock.values(), *self._entries]}
+        self._used = {_file_name(key) for key in [*lock.values(), *self._entries]}
 
     def _shared(self, match: Match, entry: ExistingEntry) -> bool:
         identifiers = set(entry.identifiers)
@@ -97,7 +102,7 @@ class Citekeys:
             record = self._pdfs.get(citekey)
             same = record is not None and record.identifier in match_identifiers(match)
         else:
-            same = entry.title == match.entry.title_key or self._shared(match, entry)
+            same = self._shared(match, entry)
         return citekey if same else None
 
     def _owner(self, key: str, citekey: str) -> str:
@@ -112,7 +117,7 @@ class Citekeys:
     def _free(self, stem: str) -> str:
         """`stem`, or with the lowest clash suffix that is free."""
         citekey, n = stem, 0
-        while citekey.casefold() in self._used:
+        while _file_name(citekey) in self._used:
             n += 1
             citekey = f"{stem}-{n}"
         return citekey
@@ -120,7 +125,7 @@ class Citekeys:
     def _claim(self, key: str, citekey: str) -> dict[str, str]:
         owner = self._owner(key, citekey)
         self._lock[owner] = citekey
-        self._used.add(citekey.casefold())
+        self._used.add(_file_name(citekey))
         return {owner: citekey}
 
     def place(self, match: Match) -> Placement:
@@ -136,9 +141,9 @@ class Citekeys:
             return Placement(citekey, self._claim(key, citekey))
         citekey = self._free(_stem(match.entry))
         lock = self._claim(key, citekey)
-        if not key.isprintable() or key.casefold() in self._used:
+        if not key.isprintable() or _file_name(key) in self._used:
             return Placement(citekey, lock)
-        self._used.add(key.casefold())
+        self._used.add(_file_name(key))
         return Placement(citekey, lock | {f"{RENAMED_PREFIX}{key}": key}, renames={key: citekey})
 
 

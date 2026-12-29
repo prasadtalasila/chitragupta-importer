@@ -83,3 +83,9 @@ def test_unsafe_values(value):
 
 def test_clean_joins_lines_and_drops_control_characters():
     assert clean("a\n\t b\x00\u2028c\u200bd ") == "a b cd"
+
+
+@pytest.mark.parametrize("value", [r"a \{", r"a \} b \{", r"a \{}", r"{\}"])
+def test_braces_pair_up_with_and_without_the_escaped_ones(value):
+    assert not is_safe(value)
+    assert is_safe(r"a \{b\} {c}")

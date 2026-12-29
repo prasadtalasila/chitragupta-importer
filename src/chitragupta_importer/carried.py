@@ -11,14 +11,14 @@ from functools import cached_property
 from pathlib import Path
 
 from chitragupta_importer.bibfile import ParsedBibtex, parse_bibtex
-from chitragupta_importer.citekeys import DROPPED_PREFIX, RENAMED_PREFIX
+from chitragupta_importer.citekeys import BIB_PREFIX, DROPPED_PREFIX, RENAMED_PREFIX
 from chitragupta_importer.identity import (
     Identifier,
     entry_identifiers,
     item_identifiers,
     item_title,
 )
-from chitragupta_importer.inputs import BIB_PREFIX, ImportRefused
+from chitragupta_importer.inputs import ImportRefused
 from chitragupta_importer.latex import title_key
 from chitragupta_importer.model import Item
 

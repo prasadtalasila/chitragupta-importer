@@ -39,7 +39,9 @@ def test_unusable_citekey_is_replaced_and_reserved():
     assert placed.lock["renamed:Ada:2020/x"] == "Ada:2020/x"
 
 
-@pytest.mark.parametrize("key", ["../../etc/x", "a\\b", "CON", "a" * 31, "a b", 'a"b', "a%b"])
+@pytest.mark.parametrize(
+    "key", ["../../etc/x", "a\\b", "CON", "a" * 31, "a b", 'a"b', "a%b", "a^^5cb", "a$b"]
+)
 def test_dangerous_citekeys_never_become_a_file_name(key):
     citekey = place({}, key=key).citekey
     assert citekey == "lovelace_twin_2020"
@@ -73,9 +75,18 @@ def test_entry_nobody_owns_is_claimed_by_the_same_paper(tmp_path):
     assert (placed.citekey, placed.lock) == ("hand", {"bib:ada2020": "hand"})
 
 
-def test_own_entry_with_the_same_title_is_the_same_paper(tmp_path):
-    entries = [existing(tmp_path, "ada2020", "bib:ada2020")]
+def test_own_entry_with_a_corrected_title_is_the_same_paper(tmp_path):
+    entries = [existing(tmp_path, "ada2020", "bib:ada2020", title="Twin Shps", doi="10.1000/w1")]
     assert place({"bib:ada2020": "ada2020"}, entries).known
+
+
+def test_own_key_and_title_with_another_doi_is_another_paper(tmp_path):
+    entries = [existing(tmp_path, "ada2020", "bib:ada2020", doi="10.1000/w9")]
+    assert place({"bib:ada2020": "ada2020"}, entries).citekey == "ada2020-1"
+
+
+def test_two_spellings_of_one_file_name_are_kept_apart():
+    assert place({"bib:x": "caf\u00e9"}, key="cafe\u0301").citekey == "cafe\u0301-1"
 
 
 def test_own_key_reused_for_another_paper_gets_a_suffix(tmp_path):

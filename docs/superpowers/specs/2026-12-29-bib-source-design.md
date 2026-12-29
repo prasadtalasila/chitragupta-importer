@@ -190,7 +190,8 @@ Only the names in `bibtex.FIELD_ORDER`, plus `organization`,
 `file`, `cg-*`, unknown fields and all `@comment` blocks are dropped.
 `month` must be a month name or number.
 
-A bib value is LaTeX. It is kept when its braces pair and every command in
+A bib value is LaTeX. It is kept when its braces pair, counted both with
+and without `\{` and `\}` (parsers differ on these), and every command in
 it is an accent, a special letter, an escaped character, `\url` or one of
 `\emph`, `\textit`, `\textbf`, `\textsc`, `\texttt`, `\textsubscript` and
 `\textsuperscript`. Otherwise the whole value is escaped as plain text

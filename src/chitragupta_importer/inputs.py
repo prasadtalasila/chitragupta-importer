@@ -7,14 +7,16 @@ from collections.abc import Mapping, Sequence, Set
 from pathlib import Path
 
 from chitragupta_importer.bootstrap import BootstrapResult, bootstrap, url_tie_groups
-from chitragupta_importer.citekeys import DROPPED_PREFIX, RENAMED_PREFIX, parse_citekey_lock
+from chitragupta_importer.citekeys import (
+    BIB_PREFIX,
+    DROPPED_PREFIX,
+    RENAMED_PREFIX,
+    parse_citekey_lock,
+)
 from chitragupta_importer.duplicates import duplicate_groups, merge_duplicates, pdf_then_oldest
 from chitragupta_importer.model import Library
 from chitragupta_importer.normalise import item_pdf_hashes
 from chitragupta_importer.sources.zotero import read_library
-
-# The item ID prefix of an entry that came from a BibTeX file.
-BIB_PREFIX = "bib:"
 
 
 class ImportRefused(Exception):

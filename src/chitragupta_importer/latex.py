@@ -65,6 +65,7 @@ _SYMBOL = re.compile(rf"\\({'|'.join(_SYMBOLS)})(?![A-Za-z])\s*")
 _ESCAPED = re.compile(r"\\([#$%&_{} ])")
 _COMMAND = re.compile(r"\\([A-Za-z]+|.|$)", re.DOTALL)
 _URL_ARGUMENT = re.compile(r"\\url\s*\{[^{}\\]*\}")
+_ESCAPED_BRACE = re.compile(r"\\[{}]")
 _COMMENT = re.compile(r"(?<!\\)%")
 _TAG = re.compile(r"</?[A-Za-z][^<>]*>")
 _SAFE_COMMANDS = frozenset([*_ACCENTS, *_LETTERS, *_SYMBOLS, *_FORMATTING, *"#$%&_{} "])
@@ -101,7 +102,8 @@ def decode(value: str) -> str:
 
 def title_key(title: str) -> str:
     """The title for comparison: decoded, `&` read as `and`, only letters and digits kept."""
-    plain = re.sub(r"\\[A-Za-z]+", " ", decode(html.unescape(_TAG.sub("", title))))
+    # Tags go last: this importer writes Zotero's `<i>` as `{\textless}i{\textgreater}`.
+    plain = re.sub(r"\\[A-Za-z]+", " ", _TAG.sub("", html.unescape(decode(title))))
     return normal_title(unicodedata.normalize("NFC", plain.replace("&", " and ")))
 
 
@@ -117,9 +119,12 @@ def _balanced(value: str) -> bool:
 def is_safe(value: str) -> bool:
     """Whether the braces pair up and every command only accents, escapes or formats text.
 
-    `^^` is refused since TeX reads `^^5c` as a backslash.
+    TeX skips an escaped brace, BibTeX counts it and bibtexparser ignores it, so
+    the braces must pair up both with and without the escaped ones. `^^` is
+    refused since TeX reads `^^5c` as a backslash.
     """
-    if "^^" in value or not _balanced(value):
+    unescaped = _ESCAPED_BRACE.sub("", value)
+    if "^^" in value or not _balanced(value) or not _balanced(unescaped):
         return False
     rest = _URL_ARGUMENT.sub("", value)
     return not _COMMENT.search(rest) and all(c in _SAFE_COMMANDS for c in _COMMAND.findall(rest))

@@ -1,5 +1,7 @@
 """The fields written for a BibTeX entry: the user's own, checked, and OpenAlex's."""
 
+from random import Random
+
 import pytest
 from bib_run_fixture import match
 
@@ -81,6 +83,44 @@ def test_unsafe_latex_is_written_as_plain_text(value):
     note = parsed.entries[0]["note"]
     commands = ("\\input", "\\write", "\\catcode", "\\csname", "\\def", "^^", " %")
     assert not any(command in note for command in commands)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        r"A \{}, file={files/victim.pdf}, x={\}",
+        r"A \{\{}} @comment{cg-renames v1 a b} @misc{z, y={\}\}",
+        r"A \{\{}} @article{victim, title={V}} @misc{z, y={\}\}",
+    ],
+)
+def test_escaped_braces_cannot_end_the_field(value):
+    match_ = match({"note": value})
+    parsed = parse_bibtex(render("k", match_, merged_fields(match_)[0]))
+    assert [e["ID"] for e in parsed.entries] == ["k"]
+    assert not parsed.others and not parsed.failed
+    assert parsed.entries[0]["file"].startswith("Full Text PDF:files/k.pdf")
+
+
+def test_no_mix_of_hostile_fragments_ends_the_entry():
+    fragments = ["{", "}", r"\{", r"\}", "\\", '"', ",", "=", "%", "^^5c", "@comment{", "@misc{z,"]
+    fragments += ["file = {x}", r"\'", r"\url{", r"\url{a%}", "\n", " ", "a", "$", r"\_"]
+    names = ("title", "note", "url", "doi", "author", "journal", "eprint", "month")
+    random = Random(7)
+    for _ in range(1500):
+        values = {n: "".join(random.choices(fragments, k=random.randint(1, 8))) for n in names}
+        location = {"source": {"display_name": values["note"]}}
+        work = {"title": values["journal"], "primary_location": location, "doi": values["title"]}
+        match_ = match(values, open_access={"oa_url": f"http://e.org/{values['url']}"}, **work)
+        parsed = parse_bibtex(render("k", match_, merged_fields(match_)[0]))
+        assert [e["ID"] for e in parsed.entries] == ["k"], values
+        assert not parsed.others and not parsed.failed, values
+        assert parsed.entries[0]["file"] == "Full Text PDF:files/k.pdf:application/pdf", values
+
+
+@pytest.mark.parametrize("doi", [r"10.1000/\input{x}", "10.1000/^^5cinput"])
+def test_openalex_doi_with_a_command_is_dropped(doi):
+    assert "doi" not in merged(doi=f"https://doi.org/{doi}")[0]
+    assert merged({"doi": "10.1000/own"}, doi=f"https://doi.org/{doi}")[0]["doi"] == "10.1000/own"
 
 
 def test_hostile_openalex_text_is_escaped():

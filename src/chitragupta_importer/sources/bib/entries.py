@@ -59,12 +59,17 @@ def surname(name: str) -> str:
     return words[-1] if words else ""
 
 
+def safe_doi(doi: str) -> str:
+    """The DOI; "" for one that TeX would read a command in."""
+    return "" if "\\" in doi or "^^" in doi else doi
+
+
 def bib_doi(fields: Mapping[str, str]) -> str:
     """The DOI in the `doi` field, else in a doi.org `url`; "" for none or one holding a command."""
     own = _DOI.search(decode(clean(fields.get("doi", ""))))
     linked = _DOI_LINK.search(decode(clean(fields.get("url", ""))))
     found = own[0] if own else linked[1] if linked else ""
-    return "" if "\\" in found or "^^" in found else normal_doi(found)
+    return safe_doi(normal_doi(found))
 
 
 def _arxiv(fields: Mapping[str, str]) -> str:
