@@ -1,25 +1,26 @@
-# A BibTeX file as a source, with PDFs from arXiv
+# A BibTeX file as a source, with PDFs from OpenAlex and arXiv
 
 ## Intent
 
 A user who has a `.bib` file and no reference manager library gets a
 `papers/` directory chitragupta reads. OpenAlex identifies each entry and
-arXiv supplies its PDF. An entry without a PDF is left out, with a reason
-(ADR-0005).
+supplies the PDF when it holds a copy; arXiv is the fallback. An entry
+without a PDF is left out, with a reason (ADR-0005).
 
 ## Goals
 
 - A command: `chitragupta-importer bib --bib refs.bib --out papers
   [--dry-run]`, with `OPENALEX_API_KEY` set.
-- Downloads from arXiv only.
+- Downloads from two fixed hosts only: OpenAlex's own copies first, then
+  arXiv.
 - Citation fields from the user's bibliography, gaps filled from OpenAlex.
 - Citekeys kept wherever they are safe.
 - One source per run, `zotero` or `bib`, updating the same `papers/`.
 
 ## Non-goals
 
-- PDFs from publishers, ResearchGate, SSRN or other repositories. Revisit
-  once this feature is mature.
+- Downloads from publishers, ResearchGate, SSRN or other repositories.
+  Revisit once this feature is mature.
 - PDFs already on the user's disk: the `file` field is ignored.
 - Both sources in one run.
 - Collections, and fields inherited through `crossref`.
@@ -37,8 +38,8 @@ A refused run exits 1 and writes no bibliography or lock other than what
 
 - `OPENALEX_API_KEY` is missing or rejected.
 - `--bib` cannot be read, or resolves inside `--out`.
-- Two entries have the same citekey, or end up with the same arXiv ID.
-  Both citekeys are listed.
+- Two entries have the same citekey, or end up with the same OpenAlex work
+  or arXiv ID. Both citekeys are listed.
 - `citekeys.lock` lists `bib:` IDs and `bibliography.bib` is missing or
   cannot be parsed: rebuilding would drop those entries.
 
@@ -95,33 +96,81 @@ the ID came from the bibliography. Either way the ID must match, in full:
 
 A version suffix is removed, so arXiv serves the latest version.
 
-OpenAlex can link a different work: 2 of the 6 arXiv IDs in the trial were
-an earlier report with another title. Before any download, the titles of
-all IDs are read from arXiv's API (`export.arxiv.org/api/query`) and must
-agree with the entry's. An entry that fails is left out, unless its own
-`eprint` names that ID.
+OpenAlex can link a different work: 2 of the 6 arXiv IDs in the first 20
+entries were a version with another title. Before any arXiv download, the
+titles of the IDs needed are read from arXiv's API
+(`export.arxiv.org/api/query`) and must agree with the entry's. An ID that
+fails is not used, unless the entry's own `eprint` names it.
+
+OpenAlex's copies get no such check, since reading a title from a PDF needs
+a new dependency. The work's own title has already been matched, and all 15
+trial copies were right.
 
 ## Downloading
 
-The URL is built as `https://export.arxiv.org/pdf/<id>`; arXiv asks
-programs to use that host.
+Each PDF is tried in this order. The first that passes is used:
 
-- HTTPS only, and the host must be exactly `arxiv.org` or
-  `export.arxiv.org`, on port 443, without user info. The same check
-  applies to each redirect before it is followed; at most 3.
-- One connection, at least 3 seconds between requests. arXiv states this
-  for its APIs; applying it to PDFs is our conservative choice.
-- A 403 stops the run.
+1. OpenAlex's copy of the matched work, when `has_content.pdf` is true.
+2. arXiv, when the entry has an arXiv ID that passed the title check.
+
+On the 33 trial entries OpenAlex held 15 PDFs, all the right paper. arXiv
+gave 6, one of them not held by OpenAlex, so 16 together.
+
+### Both hosts
+
+- The URL is built from a checked ID, never copied from a response.
+- HTTPS only, port 443, no user info, and an exact host name.
+- One download at a time, across both hosts.
 - The body is streamed to a temporary file, at most 100 MiB and 300
   seconds, and must start with `%PDF-`.
-- The request carries no key, cookie or email address. The downloader is
-  separate from the OpenAlex transport, whose URLs carry the API key.
-
-Each PDF is recorded in `papers/arxiv.lock` as soon as it is in place:
-`<citekey><TAB><arXiv ID><TAB><SHA-256>`. A later run does not download a
-file whose hash still matches its line, so a failed run can be resumed.
+- No cookie or email address is sent. The downloader is separate from the
+  OpenAlex transport, whose URLs carry the API key.
 
 Private-address checks are not needed: no host comes from outside input.
+
+### OpenAlex
+
+- The URL is `https://content.openalex.org/works/<id>.pdf`, and the ID must
+  match `W\d+` in full.
+- The API key goes in the `Authorization` header, so it is in no URL or
+  error message. It is sent to this host only.
+- Every redirect is rejected; the trial saw none.
+- At least 6 seconds between requests. This is our estimate: in the trial
+  four parallel downloads were refused after ten files, and five more
+  8 seconds apart succeeded.
+- A 429 asking for at most 60 seconds is waited out, up to 5 times. A longer
+  one means that the daily allowance is spent (see below).
+- A 401 or 403 stops the run: the key was rejected.
+- A 404, a rejected redirect, a non-PDF or an oversized body falls back to
+  arXiv.
+
+A download costs $0.01 and the free allowance is $1 a day, shared with the
+`network` command, so about 100 PDFs a day. The run prints the number of
+downloads and their cost before the first one. When the allowance is spent,
+the run writes the entries it has and leaves out the rest with the reason
+`OpenAlex allowance spent`; the next day's run adds them. They do not fall
+back to arXiv, which would make the copy depend on the day.
+
+OpenAlex grants no rights to the PDFs: each keeps its own copyright. The
+README says so.
+
+### arXiv
+
+- The URL is `https://export.arxiv.org/pdf/<id>`; arXiv asks programs to
+  use that host.
+- A redirect is followed only to `arxiv.org` or `export.arxiv.org`, at most
+  3 times, with the checks above applied each time.
+- At least 3 seconds between requests. arXiv states this for its APIs;
+  applying it to PDFs is our conservative choice.
+- No key is sent. A 403 stops the run.
+
+### Record of downloads
+
+Each PDF is recorded in `papers/pdfs.lock` as soon as it is in place:
+`<citekey><TAB><source><TAB><SHA-256>`, where the source is
+`openalex:W…` or `arxiv:…`. A later run does not download a file whose
+hash still matches its line. A failed run can therefore be resumed, and an
+arXiv copy is not replaced when OpenAlex gains one.
 
 ## Entry metadata
 
@@ -138,19 +187,19 @@ A missing `booktitle` is reported, not filled: OpenAlex gives the series.
 Links must be `http` or `https`.
 
 Only the names in `bibtex.FIELD_ORDER`, plus `organization`,
-`howpublished`, `eprint` and `archiveprefix`, are copied from the bib. `file`, `cg-*`, unknown fields
-and all `@comment` blocks are dropped. `month` must be a month name or
-number.
+`howpublished`, `eprint` and `archiveprefix`, are copied from the bib.
+`file`, `cg-*`, unknown fields and all `@comment` blocks are dropped.
+`month` must be a month name or number.
 
 A bib value is LaTeX. It is kept when its braces pair and every command in
-it is an accent, a special letter, an escaped character, `\url` or one of `\emph`,
-`\textit`, `\textbf`, `\textsc`, `\texttt`, `\textsubscript` and
+it is an accent, a special letter, an escaped character, `\url` or one of
+`\emph`, `\textit`, `\textbf`, `\textsc`, `\texttt`, `\textsubscript` and
 `\textsuperscript`. Otherwise the whole value is escaped as plain text
 (`bibtex._escape`) and the summary names the entry and field. `url` and
 `doi` use `_encode_unpaired_braces`.
 
-OpenAlex requests add `ids` and `biblio` to the selected fields, in this
-command only, so the `network` command's cache stays valid.
+OpenAlex requests add `ids`, `biblio` and `has_content` to the selected
+fields, in this command only, so the `network` command's cache stays valid.
 
 A field longer than 2,000 characters (`abstract` 20,000, `author`
 100,000) is dropped and reported, not cut, since a cut can unbalance
@@ -180,50 +229,60 @@ papers/
 ├── bibliography.bib
 ├── citekeys.lock
 ├── renames.lock
-├── arxiv.lock          new: citekey, arXiv ID, PDF hash
+├── pdfs.lock           new: citekey, PDF source, PDF hash
 ├── .openalex-cache/
 └── files/<citekey>.pdf
 ```
 
 A PDF no entry names is reported as unreferenced. An entry with a matching
-`arxiv.lock` line stays included when OpenAlex no longer matches it.
+`pdfs.lock` line stays included when OpenAlex no longer matches it.
 
 ## Summary
 
-Counts of entries included and left out, then one line per entry to check:
+Counts of entries included, by PDF source, and left out, then one line per
+entry to check:
 
-- left out: `no match`, `ambiguous match`, `no arXiv ID`,
-  `arXiv title differs`,
-  `download failed`, `not a PDF`, `rejected redirect`, `too large`;
+- left out: `no match`, `ambiguous match`, `no PDF at OpenAlex or arXiv`,
+  `arXiv title differs`, `OpenAlex allowance spent`, or the failures of
+  both downloads: `download failed`, `not a PDF`, `rejected redirect`,
+  `too large`;
 - arXiv ID taken from the bibliography;
-- preprint of a published paper (the entry has a journal or booktitle):
-  quotes and page numbers may differ from the version cited;
+- PDF from arXiv for an entry with a journal or booktitle: quotes and page
+  numbers may differ from the version cited. OpenAlex does not say which
+  version its copy is, so one general line covers those;
 - retracted, by OpenAlex's flag (the entry is still included);
 - renamed citekey, and fields escaped as plain text.
 
-`--dry-run` queries OpenAlex, keeping responses in memory, and neither
-downloads nor writes. It cannot report download failures.
+`--dry-run` queries OpenAlex and arXiv's API, keeping responses in memory,
+and neither downloads nor writes. It names the PDF source of each entry and
+the cost of the downloads, but cannot report download failures.
 
 ## Testing
 
 Fake transports for OpenAlex and arXiv; no test goes online. Each security
 rule has a test that fails without it: a redirect to `evil-arxiv.org`, to
-`http:` and to `file:`; a malformed ID; an oversized and a non-PDF body; a
-`files/` symlink leaving `--out`; hostile `file`, LaTeX and `@comment`
-input.
+`http:` and to `file:`; any redirect from OpenAlex; the key absent from
+arXiv requests, URLs and messages; a malformed ID; an oversized and a
+non-PDF body; a `files/` symlink leaving `--out`; hostile `file`, LaTeX and
+`@comment` input.
 
 ## Versioning
 
 MINOR: a new command and a new optional file. `zotero` changes only in
 directories that hold bib entries. `PROJECT.md`'s
 output contract, the README and the glossary change with the
-implementation, and ADRs record the arXiv-only and mixed-metadata choices.
+implementation, and ADRs record the two-host and mixed-metadata choices.
 
 ## Approaches considered
 
 - **Entries built wholly from OpenAlex:** drops hostile input but loses
   the user's corrections, and OpenAlex's data is third-party too.
-- **OpenAlex's `pdf_url` or `oa_url`:** finds more PDFs, but follows
-  addresses the importer does not control.
-- **arXiv only, URL built from a checked ID (chosen).** Fewer PDFs, one
-  trusted host.
+- **OpenAlex's `pdf_url` or `oa_url`:** follows addresses the importer does
+  not control.
+- **An existing package**, run on the same 33 entries: `opencite` got 10
+  PDFs and `paperscraper` 5, reporting 4 of those as failures. Both follow
+  redirects to any host. `bibtexautocomplete` downloads nothing; it added
+  15 of 21 missing DOIs, which the matching rule above finds in full.
+- **arXiv only:** one host and no cost, but 6 PDFs instead of 16.
+- **OpenAlex's own copies, then arXiv, with URLs built from checked IDs
+  (chosen).** Two fixed hosts and no new dependency.
