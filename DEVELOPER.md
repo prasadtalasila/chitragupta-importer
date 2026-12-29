@@ -46,3 +46,7 @@ docker exec -it chitragupta-importer-claude tmux attach -t chitragupta-importer
 The container runs `scripts/rc-daemon.sh` from the mounted checkout, so edits
 to the script apply on `rc-daemon.sh restart`. A git worktree mounted as the
 checkout lacks its main repository's `.git` directory inside the container.
+
+For the `network` command, set `OPENALEX_API_KEY` in `docker/.env`; compose
+passes it into the container. Run `docker compose up -d` after changing it,
+which recreates the container and ends the sessions running in it.
