@@ -29,6 +29,8 @@ def _counts(summary: RunSummary) -> Table:
         table.add_row("bootstrap: not included", str(len(result.not_included)))
         table.add_row("dropped citekeys", str(len(result.dropped)))
     table.add_row("citekey renames", str(len(summary.renames)))
+    if summary.carried:
+        table.add_row("kept from BibTeX files", str(summary.carried))
     table.add_row("unreferenced files", str(len(summary.unreferenced)))
     return table
 
@@ -40,6 +42,7 @@ def _detail_lines(summary: RunSummary) -> list[str]:
     if summary.bootstrap is not None:
         lines += [f"dropped citekey: {citekey}" for citekey in sorted(summary.bootstrap.dropped)]
     lines += [f"renamed citekey: {old} -> {new}" for old, new in summary.renames]
+    lines += [f"now from the library: {citekey}" for citekey in summary.taken_over]
     lines += [f"unreferenced file: {name}" for name in summary.unreferenced]
     lines += [f"skipped library: {library}" for library in summary.skipped_libraries]
     return lines

@@ -7,11 +7,14 @@ from collections.abc import Mapping, Sequence, Set
 from pathlib import Path
 
 from chitragupta_importer.bootstrap import BootstrapResult, bootstrap, url_tie_groups
-from chitragupta_importer.citekeys import DROPPED_PREFIX, parse_citekey_lock
+from chitragupta_importer.citekeys import DROPPED_PREFIX, RENAMED_PREFIX, parse_citekey_lock
 from chitragupta_importer.duplicates import duplicate_groups, merge_duplicates, pdf_then_oldest
 from chitragupta_importer.model import Library
 from chitragupta_importer.normalise import item_pdf_hashes
 from chitragupta_importer.sources.zotero import read_library
+
+# The item ID prefix of an entry that came from a BibTeX file.
+BIB_PREFIX = "bib:"
 
 
 class ImportRefused(Exception):
@@ -53,11 +56,21 @@ def _cannot_read(error: OSError, stage: str) -> ImportRefused:
     return ImportRefused(f"{error.filename}: cannot read {stage} ({error.strerror})")
 
 
+def _only_bib(lock: Mapping[str, str]) -> bool:
+    """Whether the lock holds entries of BibTeX files, and none of a reference manager."""
+    owners = [i for i in lock if not i.startswith((DROPPED_PREFIX, RENAMED_PREFIX))]
+    return bool(owners) and all(item_id.startswith(BIB_PREFIX) for item_id in owners)
+
+
 def check_bootstrap(lock_path: Path, bootstrap_from: Path | None) -> None:
-    """Refuse a bootstrap into an existing citekey lock or from an unreadable file."""
+    """Refuse a bootstrap from an unreadable file or into a citekey lock already in use.
+
+    A lock that holds only entries of BibTeX files is still open to one.
+    """
     if bootstrap_from is None:
         return
-    if lock_path.exists():
+    lock = read_lock(lock_path, parse_citekey_lock)
+    if lock_path.exists() and not _only_bib(lock):
         raise ImportRefused(f"{lock_path} exists: bootstrap needs a new citekey lock")
     try:
         bootstrap_from.read_bytes().decode("utf-8")

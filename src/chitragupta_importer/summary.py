@@ -12,7 +12,9 @@ class RunSummary:  # pylint: disable=too-many-instance-attributes
 
     `left_out` maps a reason to sorted item IDs; `duplicates` maps each
     non-survivor's item ID to its survivor's; `renames` holds the
-    `(old, successor)` citekey renames this run added.
+    `(old, successor)` citekey renames this run added. `carried` counts the
+    entries of BibTeX files kept as they are; `taken_over` holds the citekeys
+    of those the library has too, which now come from the library.
     """
 
     included: int
@@ -25,6 +27,8 @@ class RunSummary:  # pylint: disable=too-many-instance-attributes
     duplicates: Mapping[str, str] = field(default_factory=dict)
     dry_run: bool = False
     renames: tuple[tuple[str, str], ...] = ()
+    carried: int = 0
+    taken_over: tuple[str, ...] = ()
 
 
 def format_summary(summary: RunSummary) -> str:
@@ -44,6 +48,9 @@ def format_summary(summary: RunSummary) -> str:
     if summary.bootstrap is not None:
         lines += _bootstrap_lines(summary.bootstrap)
     lines += [f"renamed citekey: {old} -> {new}" for old, new in summary.renames]
+    if summary.carried:
+        lines.append(f"kept from BibTeX files: {summary.carried}")
+    lines += [f"now from the library: {citekey}" for citekey in summary.taken_over]
     return "".join(f"{line}\n" for line in lines)
 
 

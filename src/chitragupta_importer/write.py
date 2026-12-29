@@ -3,7 +3,7 @@
 import os
 import shutil
 import tempfile
-from collections.abc import Set
+from collections.abc import Iterable, Set
 from pathlib import Path
 
 
@@ -15,6 +15,13 @@ def _read_umask() -> int:
 
 
 UMASK = _read_umask()
+
+
+def first_outside(out_dir: Path, names: Iterable[str]) -> Path | None:
+    """The first of `out_dir/name` that resolves outside `out_dir`, or None."""
+    root = out_dir.resolve()
+    paths = (out_dir / name for name in names)
+    return next((path for path in paths if not path.resolve().is_relative_to(root)), None)
 
 
 def _replace_via_temp(dest: Path, fill) -> None:
