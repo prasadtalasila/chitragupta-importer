@@ -22,14 +22,16 @@ No user-visible change until a `bib:` ID exists.
   `cg-renames` and their PDFs as referenced.
 - Same paper in both: hand the key to a new Zotero item, else rename.
 - Refuse when `bib:` IDs exist and the bibliography is unreadable.
+- `check_bootstrap`: allow a lock without `zotero:` IDs; refuse a citekey
+  that stands for two papers.
 - Tests: carry-over is byte for byte; hand removal; takeover; rename;
-  refusal; a Zotero-only directory gives the same output as before.
+  refusal; bib before Zotero, with and without `--bootstrap`; a Zotero-only directory gives the same output as before.
 
 ## Stage 3: the arXiv downloader
 
 New package `sources/bib/`.
 
-- `arxiv.py`: ID check and URL building.
+- `arxiv.py`: ID check, URL building, and titles from arXiv's API.
 - `download.py`: host and scheme check on the URL and every redirect,
   3-second pacing, size, time and `%PDF-` checks, stop on 403.
 - `arxiv_lock.py`: parse, format, skip a file whose hash matches.
@@ -41,9 +43,11 @@ New package `sources/bib/`.
   `ids.arxiv` and `biblio` look as documented.
 - `network/works.py`, `client.py`: read those fields; make the selected
   fields a client setting, so `network` cache keys do not change.
-- `sources/bib/match.py`: reuse `read_corpus` and `match_corpus`; reject a
-  candidate with a different DOI; refuse two entries for one work.
-- `latex.py`: the command allowlist, else `bibtex._escape`.
+- `sources/bib/match.py`: the spec's own rule, using `raw_author_name`;
+  refuse two entries for one work. Fixtures cover the trial's cases: a
+  series as venue, `\_` in a DOI, `\&`, a two-year gap, a preprint twin
+  and an arXiv link to another work.
+- `latex.py`: the command allowlist, else `bibtex._escape`; length limits.
 - `sources/bib/metadata.py`: merge bib and OpenAlex fields, render.
 - `sources/bib/citekeys.py`: freeze safe keys, rename the rest.
 

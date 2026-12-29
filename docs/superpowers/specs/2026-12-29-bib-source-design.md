@@ -58,15 +58,30 @@ are, with their PDFs, collections and renames.
   takes over its citekey, and one that already has a key gets a rename.
 - The same citekey for a different paper gives the newcomer a suffix
   (`-1`). No rename is recorded, since the old key is another paper's.
-- `zotero --bootstrap` still needs a new citekey lock, so to use both
-  sources, bootstrap before the first `bib` run.
+- The two sources can come in either order. `zotero --bootstrap` accepts a
+  citekey lock that holds only `bib:` IDs (and their pseudo IDs), and
+  refuses one with `zotero:` IDs as before. If the old bibliography gives a
+  citekey to a different paper than the bib entry holding it, the run is
+  refused and both are named: a suffix would leave drafts citing the wrong
+  paper.
 
 ## Matching
 
-Each entry is matched as the `network` command matches a corpus paper
-(ADR-0012): by DOI, then arXiv ID, then a title search accepting exactly
-one agreeing candidate. The bib's DOI is only a lookup key, after a format
-check. A candidate whose DOI differs from the bib's is not accepted.
+Tried on 20 real entries, the `network` rules (ADR-0012) found 9 of the 18
+papers OpenAlex has: they compare venues, and OpenAlex names the book
+series, not the conference. This command uses its own rule:
+
+1. Decode the entry's LaTeX (`\_`, accents) and read `&` as `and`.
+2. Look up the DOI, then the arXiv ID; the title must agree.
+3. Else search by title. Accept a work when the title, the number of
+   authors and every surname agree, the years differ by at most 2 and the
+   DOIs do not conflict. The venue is not compared.
+4. If a preprint and one published work both pass, take the published one
+   and the preprint's arXiv ID. Any other tie is ambiguous.
+
+Authors are read from `raw_author_name`, the name as printed. OpenAlex's
+`display_name` is a profile name and often differs from it. The `network`
+rules stay as they are here.
 
 The arXiv ID is OpenAlex's `ids.arxiv`; for a published paper the `doi`
 field holds the journal DOI, so it is not used for this. When OpenAlex
@@ -79,6 +94,12 @@ the ID came from the bibliography. Either way the ID must match, in full:
 ```
 
 A version suffix is removed, so arXiv serves the latest version.
+
+OpenAlex can link a different work: 2 of the 6 arXiv IDs in the trial were
+an earlier report with another title. Before any download, the titles of
+all IDs are read from arXiv's API (`export.arxiv.org/api/query`) and must
+agree with the entry's. An entry that fails is left out, unless its own
+`eprint` names that ID.
 
 ## Downloading
 
@@ -109,16 +130,20 @@ Private-address checks are not needed: no host comes from outside input.
 | Citekey | the bib, if safe |
 | Title, authors, venue and other citation fields | the bib |
 | Missing fields | OpenAlex, escaped as plain text |
+| `oa_url`, `pdf_url` | OpenAlex; written for the reader, never fetched |
 | DOI and arXiv ID | OpenAlex; the bib's when OpenAlex has none |
 | `file` | generated: `files/<citekey>.pdf` |
 
-Only the names in `bibtex.FIELD_ORDER`, plus `eprint` and
-`archiveprefix`, are copied from the bib. `file`, `cg-*`, unknown fields
+A missing `booktitle` is reported, not filled: OpenAlex gives the series.
+Links must be `http` or `https`.
+
+Only the names in `bibtex.FIELD_ORDER`, plus `organization`,
+`howpublished`, `eprint` and `archiveprefix`, are copied from the bib. `file`, `cg-*`, unknown fields
 and all `@comment` blocks are dropped. `month` must be a month name or
 number.
 
 A bib value is LaTeX. It is kept when its braces pair and every command in
-it is an accent, a special letter, an escaped character or one of `\emph`,
+it is an accent, a special letter, an escaped character, `\url` or one of `\emph`,
 `\textit`, `\textbf`, `\textsc`, `\texttt`, `\textsubscript` and
 `\textsuperscript`. Otherwise the whole value is escaped as plain text
 (`bibtex._escape`) and the summary names the entry and field. `url` and
@@ -126,6 +151,11 @@ it is an accent, a special letter, an escaped character or one of `\emph`,
 
 OpenAlex requests add `ids` and `biblio` to the selected fields, in this
 command only, so the `network` command's cache stays valid.
+
+A field longer than 2,000 characters (`abstract` 20,000, `author`
+100,000) is dropped and reported, not cut, since a cut can unbalance
+braces. This guards against size only: `\input{x}` is 9 characters, so the
+command allowlist is what stops macros.
 
 ## Citekeys
 
@@ -163,6 +193,7 @@ A PDF no entry names is reported as unreferenced. An entry with a matching
 Counts of entries included and left out, then one line per entry to check:
 
 - left out: `no match`, `ambiguous match`, `no arXiv ID`,
+  `arXiv title differs`,
   `download failed`, `not a PDF`, `rejected redirect`, `too large`;
 - arXiv ID taken from the bibliography;
 - preprint of a published paper (the entry has a journal or booktitle):
