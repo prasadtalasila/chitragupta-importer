@@ -85,7 +85,8 @@ def _paper(entry: dict[str, str]) -> CorpusPaper:
     )
 
 
-def _renames(comments: list[str]) -> dict[str, str]:
+def renames_in(comments: list[str]) -> dict[str, str]:
+    """The rows (old to new) of the `cg-renames` blocks among the comments."""
     renames: dict[str, str] = {}
     for comment in comments:
         lines = comment.strip().splitlines()
@@ -103,6 +104,6 @@ def read_corpus(text: str) -> Corpus:
     papers = sorted(map(_paper, parsed.entries), key=lambda paper: paper.citekey)
     return Corpus(
         papers=tuple(papers),
-        renames=_renames(parsed.comments),
+        renames=renames_in(parsed.comments),
         sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(),
     )

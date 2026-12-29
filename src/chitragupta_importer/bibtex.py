@@ -58,7 +58,7 @@ _ROLE_FIELDS = {
 }
 # A `<label>: <value>` line of Zotero's `extra` that becomes the item's field.
 _EXTRA_LINE_FIELDS = {"publisher": "publisher", "issn": "ISSN", "doi": "DOI"}
-_MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
 _SPECIALS = "#$%&_"
 _TEXT_COMMANDS = {
     "\\": r"{\textbackslash}",
@@ -84,7 +84,7 @@ def _paired_braces(text: str) -> set[int]:
     return paired
 
 
-def _escape(text: str) -> str:
+def escape(text: str) -> str:
     """Escape Zotero text for a braced BibTeX value; the result stays brace-balanced."""
     paired = _paired_braces(text)
     unpaired = {"{": r"\textbraceleft{}", "}": r"\textbraceright{}"}
@@ -101,7 +101,7 @@ def _escape(text: str) -> str:
     return "".join(out)
 
 
-def _encode_unpaired_braces(text: str) -> str:
+def encode_unpaired_braces(text: str) -> str:
     """Percent-encode the unpaired `{` and `}` of a URL or DOI; the rest stays raw."""
     paired = _paired_braces(text)
     encoded = {"{": "%7B", "}": "%7D"}
@@ -155,9 +155,9 @@ def _creator_fields(item: Item) -> dict[str, str]:
         if field is None:
             continue
         if creator.single_field:
-            name = f"{{{_escape(creator.last)}}}"
+            name = f"{{{escape(creator.last)}}}"
         else:
-            name = ", ".join(_escape(part) for part in (creator.last, creator.first) if part)
+            name = ", ".join(escape(part) for part in (creator.last, creator.first) if part)
         names.setdefault(field, []).append(name)
     return {field: " and ".join(values) for field, values in names.items()}
 
@@ -170,20 +170,20 @@ def _date_fields(item: Item) -> dict[str, str]:
     fields = {"year": year.group()}
     month = re.match(r"\d{4}-(\d{2})-", date)
     if month and 1 <= int(month.group(1)) <= 12:
-        fields["month"] = _MONTHS[int(month.group(1)) - 1]
+        fields["month"] = MONTHS[int(month.group(1)) - 1]
     return fields
 
 
 def _escaped_fields(item: Item) -> dict[str, str]:
     """The fields whose values are Zotero text, escaped (and case-protected where due)."""
-    fields = {name: _escape(_first(item, sources)) for name, sources in _SIMPLE_FIELDS.items()}
-    fields["title"] = _escape(item.fields.get("title", ""))
+    fields = {name: escape(_first(item, sources)) for name, sources in _SIMPLE_FIELDS.items()}
+    fields["title"] = escape(item.fields.get("title", ""))
     publication = "booktitle" if item.item_type in _BOOKTITLE_TYPES else "journal"
-    fields[publication] = _escape(_first(item, _PUBLICATION_SOURCES))
+    fields[publication] = escape(_first(item, _PUBLICATION_SOURCES))
     for name in _CASE_PROTECTED:
         fields[name] = _protect_case(fields.get(name, ""))
     fields["pages"] = _PAGE_DASHES.sub("--", fields["pages"])
-    fields["keywords"] = _escape(", ".join(item.tags))
+    fields["keywords"] = escape(", ".join(item.tags))
     return fields
 
 
@@ -191,11 +191,11 @@ def _field_values(citekey: str, item: Item, slug_paths: Sequence[str]) -> dict[s
     fields = _escaped_fields(item)
     fields.update(_creator_fields(item))
     fields.update(_date_fields(item))
-    fields["url"] = _encode_unpaired_braces(item.fields.get("url", ""))
-    fields["doi"] = _encode_unpaired_braces(item.fields.get("DOI", ""))
+    fields["url"] = encode_unpaired_braces(item.fields.get("url", ""))
+    fields["doi"] = encode_unpaired_braces(item.fields.get("DOI", ""))
     fields["urldate"] = item.fields.get("accessDate", "")[:10]
     fields["file"] = f"Full Text PDF:files/{citekey}.pdf:application/pdf"
-    fields["cg-collections"] = _escape(", ".join(slug_paths))
+    fields["cg-collections"] = escape(", ".join(slug_paths))
     return fields
 
 

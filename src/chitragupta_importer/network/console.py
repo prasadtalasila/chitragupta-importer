@@ -19,15 +19,26 @@ SEARCH_COST = 0.001
 LISTED_CITEKEYS = 5
 
 
-def make_openalex_client(
-    out: Path, *, interval: float, refresh: bool, mailto: str | None
-) -> OpenAlexClient:
-    """The OpenAlex client for `out`, keyed from the environment, caching under `out`."""
+def openalex_key() -> str:
+    """The OpenAlex API key from the environment; NetworkRefused when there is none."""
     key = os.environ.get(KEY_VARIABLE, "").strip()
     if not key:
         raise NetworkRefused(
             f"{KEY_VARIABLE} is not set; get a free key at https://openalex.org/settings/api"
         )
+    return key
+
+
+def request_cost(counts: Counts) -> float:
+    """The estimated price of the requests, in US dollars."""
+    return counts.list * LIST_COST + counts.search * SEARCH_COST
+
+
+def make_openalex_client(
+    out: Path, *, interval: float, refresh: bool, mailto: str | None
+) -> OpenAlexClient:
+    """The OpenAlex client for `out`, keyed from the environment, caching under `out`."""
+    key = openalex_key()
     clock = SystemClock()
     cache = ResponseCache(out / CACHE, clock.now)
     return OpenAlexClient(
@@ -36,13 +47,12 @@ def make_openalex_client(
 
 
 def _request_rows(counts: Counts) -> list[tuple[str, str]]:
-    cost = counts.list * LIST_COST + counts.search * SEARCH_COST
     rows = [
         ("requests: single", str(counts.single)),
         ("requests: list", str(counts.list)),
         ("requests: search", str(counts.search)),
         ("cache hits", str(counts.cache_hits)),
-        ("estimated cost", f"${cost:.4f}"),
+        ("estimated cost", f"${request_cost(counts):.4f}"),
     ]
     if counts.remaining is not None:
         rows.append(("remaining budget", counts.remaining))

@@ -14,6 +14,9 @@ from chitragupta_importer.network.console import make_openalex_client, print_net
 from chitragupta_importer.network.run import NetworkRefused, write_network
 from chitragupta_importer.network.select import Bounds
 from chitragupta_importer.run import ImportRefused, WriteFailed, import_zotero
+from chitragupta_importer.sources.bib.report import print_bib_summary
+from chitragupta_importer.sources.bib.run import import_bib
+from chitragupta_importer.sources.bib.tools import make_tools
 from chitragupta_importer.sources.zotero import UnknownSchema, UnreadableLibrary
 
 REFUSALS = (
@@ -25,6 +28,8 @@ REFUSALS = (
     WriteFailed,
 )
 NETWORK_REFUSALS = (NetworkRefused, WriteFailed)
+
+BIB_REFUSALS = (ImportRefused, NetworkRefused, WriteFailed)
 
 EXAMPLES = Text.from_markup(
     """[b]Examples[/]
@@ -40,6 +45,11 @@ The same first import run, for real:
 Every later import run (no --bootstrap; the locks hold the citekeys):
   chitragupta-importer zotero --data-dir ~/Zotero --out papers \\
       --merge-duplicates
+
+Import a BibTeX file, with PDFs from OpenAlex and arXiv
+(OPENALEX_API_KEY must be set):
+  chitragupta-importer bib --bib refs.bib --out papers --dry-run
+  chitragupta-importer bib --bib refs.bib --out papers
 
 Build the citation network from the imported bibliography
 (OPENALEX_API_KEY must be set):
@@ -103,6 +113,45 @@ def zotero(
         print_error(str(error), Console(stderr=True))
         raise SystemExit(1) from error
     print_summary(summary, Console())
+
+
+@main.command("bib", epilog=EXAMPLES)
+@click.option_panel("Locations", options=["--bib", "--out"])
+@click.option_panel("Behaviour", options=["--dry-run"])
+@click.option(
+    "--bib",
+    required=True,
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    help="BibTeX file to import; only read.",
+)
+@click.option(
+    "--out",
+    required=True,
+    type=click.Path(file_okay=False, path_type=Path),
+    help="Papers directory to update; created if missing. Nothing is written outside it.",
+)
+@click.option(
+    "--dry-run",
+    is_flag=True,
+    help="Look the entries up and print the summary, but download and write nothing.",
+)
+def bib(bib: Path, out: Path, dry_run: bool) -> None:
+    """Import a BibTeX file, with PDFs from OpenAlex and arXiv.
+
+    Adds to the papers directory the entries that OpenAlex knows and whose
+    PDF OpenAlex or arXiv holds; lists the others with the reason. Never
+    removes an entry, and leaves papers imported from Zotero alone. Needs
+    OPENALEX_API_KEY in the environment; a PDF from OpenAlex costs $0.01 of
+    the free $1 a day. Downloads are 10 seconds apart.
+    """
+    try:
+        summary = import_bib(
+            bib, out, make_tools(out, click.echo, dry_run=dry_run), dry_run=dry_run
+        )
+    except BIB_REFUSALS as error:
+        print_error(str(error), Console(stderr=True))
+        raise SystemExit(1) from error
+    print_bib_summary(summary, Console())
 
 
 @main.command("network")
