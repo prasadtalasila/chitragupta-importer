@@ -19,6 +19,8 @@ services:
       RC_DIR: /workspace
       RC_NAME: chitragupta-importer-claude
       RC_PREFIX: chitragupta-importer-claude
+      # For the `network` command; empty when docker/.env does not set it.
+      OPENALEX_API_KEY: ${OPENALEX_API_KEY:-}
     volumes:
       # The checkout, which brings scripts/rc-daemon.sh with it.
       - ${CHITRAGUPTA_IMPORTER_WORKSPACE:-..}:/workspace
