@@ -14,13 +14,14 @@ arXiv supplies its PDF. An entry without a PDF is left out, with a reason
 - Downloads from arXiv only.
 - Citation fields from the user's bibliography, gaps filled from OpenAlex.
 - Citekeys kept wherever they are safe.
+- One source per run, `zotero` or `bib`, updating the same `papers/`.
 
 ## Non-goals
 
 - PDFs from publishers, ResearchGate, SSRN or other repositories. Revisit
   once this feature is mature.
 - PDFs already on the user's disk: the `file` field is ignored.
-- Merging with a Zotero import in one `papers/` directory.
+- Both sources in one run.
 - Collections, and fields inherited through `crossref`.
 
 ## Anti-goals
@@ -38,9 +39,27 @@ A refused run exits 1 and writes no bibliography or lock other than what
 - `--bib` cannot be read, or resolves inside `--out`.
 - Two entries have the same citekey, or end up with the same arXiv ID.
   Both citekeys are listed.
-- `--out` holds a `citekeys.lock` with an item ID not starting `bib:`,
-  `dropped:` or `renamed:`. The `zotero` command likewise refuses a lock
-  with a `bib:` ID, which would otherwise overwrite this bibliography.
+- `citekeys.lock` lists `bib:` IDs and `bibliography.bib` is missing or
+  cannot be parsed: rebuilding would drop those entries.
+
+## Updating an existing `papers/` directory
+
+The lock's item ID (`bib:` or `zotero:`) says which source owns an entry. A
+run writes its own source's entries and carries the others over as they
+are, with their PDFs, collections and renames.
+
+- A `bib` run adds and updates, never removes, so several bib files can be
+  fed in over time. To remove a bib entry, delete it from
+  `bibliography.bib`; its citekey stays reserved. An input that still
+  holds the entry adds it again.
+- A `zotero` run rebuilds the Zotero entries as before.
+- The same paper (DOI, arXiv ID or PDF hash) keeps one entry, Zotero's. A
+  `bib` run skips it. A `zotero` run drops the bib entry: a new Zotero item
+  takes over its citekey, and one that already has a key gets a rename.
+- The same citekey for a different paper gives the newcomer a suffix
+  (`-1`). No rename is recorded, since the old key is another paper's.
+- `zotero --bootstrap` still needs a new citekey lock, so to use both
+  sources, bootstrap before the first `bib` run.
 
 ## Matching
 
@@ -136,10 +155,8 @@ papers/
 └── files/<citekey>.pdf
 ```
 
-An entry removed from the input leaves the bibliography; its lock lines
-and PDF stay, and the PDF is reported as unreferenced. An entry with a
-matching `arxiv.lock` line stays included when OpenAlex no longer matches
-it.
+A PDF no entry names is reported as unreferenced. An entry with a matching
+`arxiv.lock` line stays included when OpenAlex no longer matches it.
 
 ## Summary
 
@@ -166,8 +183,8 @@ input.
 
 ## Versioning
 
-MINOR: a new command and a new optional file. The refusal added to
-`zotero` affects only directories the new command wrote. `PROJECT.md`'s
+MINOR: a new command and a new optional file. `zotero` changes only in
+directories that hold bib entries. `PROJECT.md`'s
 output contract, the README and the glossary change with the
 implementation, and ADRs record the arXiv-only and mixed-metadata choices.
 
