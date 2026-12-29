@@ -38,7 +38,7 @@ container; it persists in a Docker volume. The image and repository hold no
 token.
 
 ```bash
-cd docker && cp .env.example .env   # set user, uid, gid
+cd docker && cp .env.example .env   # set user, uid, gid; OpenAlex key if wanted
 docker compose up -d --build
 docker exec -it chitragupta-importer-claude tmux attach -t chitragupta-importer
 ```
