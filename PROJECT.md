@@ -134,15 +134,26 @@ module. Add a dependency only when the task requires it.
 ## Output contract
 
 The importer writes only inside the output `papers/` directory and
-never writes to a reference manager's own files; `zotero.sqlite` is
-opened read-only. A citekey, once written to `papers/citekeys.lock`,
+never writes to a reference manager's own files or the user's BibTeX file;
+`zotero.sqlite` is opened read-only. A run is refused when a path it may write
+resolves outside that directory. A citekey, once written to `papers/citekeys.lock`,
 never moves to another paper. It changes spelling only once, when it is
 longer than 30 characters: the old spelling stays reserved and the
 rename is recorded in `papers/renames.lock` and the bibliography's
-`cg-renames` block. The `network` command, and only it, also writes
-`papers/citation-network.gexf`, `papers/openalex.lock` and
-`papers/.openalex-cache/`, inside the same directory; a failed network run
-leaves only the cache. The design is in
+`cg-renames` block.
+
+The `zotero` and `bib` commands update the same directory: each keeps the
+other's entries, and Zotero wins when both have a paper. The `bib`
+command, and only it, downloads PDFs, from `content.openalex.org` and
+arXiv alone, and records them in `papers/pdfs.lock`. The `network`
+command, and only it, writes `papers/citation-network.gexf` and
+`papers/openalex.lock`. Both use `papers/.openalex-cache/`; a failed
+`network` run leaves only the cache, a failed `bib` run also the PDFs it
+has downloaded and their lock. A `zotero` run records in
+`papers/merges.lock` the duplicate groups that only its bootstrap could see.
+
+The design is in
 `docs/superpowers/specs/2026-11-13-zotero-importer-design.md`,
-`docs/superpowers/specs/2026-11-24-citekey-renames-design.md` and
-`docs/superpowers/specs/2026-12-21-citation-network-design.md`.
+`docs/superpowers/specs/2026-11-24-citekey-renames-design.md`,
+`docs/superpowers/specs/2026-12-21-citation-network-design.md` and
+`docs/superpowers/specs/2026-12-29-bib-source-design.md`.

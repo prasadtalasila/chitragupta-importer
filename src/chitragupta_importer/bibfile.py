@@ -1,6 +1,6 @@
 """Reading BibTeX text into plain entries and comments."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import bibtexparser
 from bibtexparser.library import Library
@@ -11,15 +11,23 @@ from bibtexparser.model import (
     DuplicateFieldKeyBlock,
     Entry,
     ExplicitComment,
+    ParsingFailedBlock,
 )
 
 
 @dataclass(frozen=True)
 class ParsedBibtex:
-    """The entries, as field name -> value with `ID` and `ENTRYTYPE`, and the `@comment` texts."""
+    """The entries, as field name -> value with `ID` and `ENTRYTYPE`, and the `@comment` texts.
+
+    `texts` holds each entry as written, `others` every other block, and
+    `failed` the line on which each unreadable block starts.
+    """
 
     entries: list[dict[str, str]]
     comments: list[str]
+    texts: list[str] = field(default_factory=list)
+    others: list[str] = field(default_factory=list)
+    failed: list[int] = field(default_factory=list)
 
 
 def _entry(block: Block) -> Entry | None:
@@ -34,15 +42,20 @@ def _entry(block: Block) -> Entry | None:
 def _as_dict(entry: Entry) -> dict[str, str]:
     """The entry with lower-case field names; the first value of a repeated field wins."""
     fields = {"ID": entry.key, "ENTRYTYPE": entry.entry_type.lower()}
-    for field in entry.fields:
-        fields.setdefault(field.key.lower(), field.value)
+    for item in entry.fields:
+        fields.setdefault(item.key.lower(), item.value)
     return fields
 
 
 def parse_bibtex(text: str) -> ParsedBibtex:
     """Parse BibTeX text; entries sharing a citekey are all kept, in file order."""
     blocks = bibtexparser.parse_string(text).blocks
+    entries = [(block, entry) for block in blocks if (entry := _entry(block)) is not None]
+    rest = [block for block in blocks if _entry(block) is None]
     return ParsedBibtex(
-        entries=[_as_dict(entry) for entry in map(_entry, blocks) if entry is not None],
+        entries=[_as_dict(entry) for _, entry in entries],
         comments=[block.comment for block in blocks if isinstance(block, ExplicitComment)],
+        texts=[block.raw for block, _ in entries],
+        others=[block.raw for block in rest if not isinstance(block, ParsingFailedBlock)],
+        failed=[block.start_line + 1 for block in rest if isinstance(block, ParsingFailedBlock)],
     )

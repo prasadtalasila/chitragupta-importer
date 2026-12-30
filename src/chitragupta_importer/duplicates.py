@@ -51,6 +51,26 @@ def merge_duplicates(
     return replace(library, items=tuple(sorted(items, key=lambda i: i.item_id))), duplicates
 
 
+def parse_merge_lock(text: str) -> set[frozenset[str]]:
+    """Read merge lock text: one duplicate group per line, its item IDs separated by tabs.
+
+    Raises ValueError for a line with fewer than two item IDs.
+    """
+    groups = set()
+    for number, line in enumerate(text.splitlines(), start=1):
+        if line.strip():
+            group = frozenset(line.split("\t")) - {""}
+            if len(group) < 2:
+                raise ValueError(f"line {number}: expected two or more item IDs")
+            groups.add(group)
+    return groups
+
+
+def format_merge_lock(groups: Set[frozenset[str]]) -> str:
+    """Write each group as its sorted item IDs on one line, in sorted order."""
+    return "".join("\t".join(group) + "\n" for group in sorted(map(sorted, groups)))
+
+
 def duplicate_groups(
     library: Library, extra_groups: Sequence[Set[str]] = ()
 ) -> list[tuple[str, ...]]:

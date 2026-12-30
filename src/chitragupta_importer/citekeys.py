@@ -28,6 +28,8 @@ MAX_CREATOR_LENGTH = 10
 # The pseudo item ID prefixes under which a dropped or a renamed citekey is reserved.
 DROPPED_PREFIX = "dropped:"
 RENAMED_PREFIX = "renamed:"
+# The item ID prefix of an entry that came from a BibTeX file.
+BIB_PREFIX = "bib:"
 # A citekey longer than this is renamed to one from the key rule.
 MAX_FROZEN_LENGTH = 30
 
@@ -143,6 +145,16 @@ def free_spelling(stem: str, used: Set[str]) -> str:
     return f"{stem}-{n}"
 
 
+def _used(lock: Mapping[str, str]) -> set[str]:
+    """Every spelling in the lock, and those that share a file with a BibTeX file's citekey.
+
+    A new citekey is in lower case, and some file systems ignore case.
+    """
+    return set(lock.values()) | {
+        citekey.casefold() for item_id, citekey in lock.items() if item_id.startswith(BIB_PREFIX)
+    }
+
+
 def assign_citekeys(
     stems: Mapping[str, str], lock: Mapping[str, str]
 ) -> tuple[dict[str, str], list[str]]:
@@ -154,7 +166,7 @@ def assign_citekeys(
     spelling in the lock (dormant and retired keys included) or assigned earlier.
     """
     updated = dict(lock)
-    used = set(updated.values())
+    used = _used(updated)
     new = []
     for item_id in sorted(set(stems) - set(lock)):
         citekey = _checked(free_spelling(stems[item_id], used), item_id)
@@ -183,7 +195,7 @@ def shorten_long_citekeys(
     `(old, new)` pairs in item-ID order.
     """
     updated = dict(lock)
-    used = set(updated.values())
+    used = _used(updated)
     renames = []
     for item_id in sorted(stems):
         old = updated[item_id]

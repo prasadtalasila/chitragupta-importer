@@ -22,7 +22,7 @@ from chitragupta_importer.network.lock import (
 from chitragupta_importer.network.matching import MatchResult, match_corpus
 from chitragupta_importer.network.select import Bounds, Selection, select
 from chitragupta_importer.run import BIBLIOGRAPHY, WriteFailed
-from chitragupta_importer.write import atomic_write
+from chitragupta_importer.write import atomic_write, first_outside
 
 NETWORK = "citation-network.gexf"
 OPENALEX_LOCK = "openalex.lock"
@@ -129,6 +129,9 @@ def write_network(
     out_dir: Path, client: OpenAlexClient, bounds: Bounds, today: date
 ) -> NetworkSummary:
     """Build the network from `out_dir/bibliography.bib`, then write the GEXF and the lock."""
+    outside = first_outside(out_dir, (NETWORK, OPENALEX_LOCK, CACHE))
+    if outside is not None:
+        raise NetworkRefused(f"{outside}: resolves outside {out_dir}")
     bibliography = out_dir / BIBLIOGRAPHY
     if not bibliography.exists():
         raise NetworkRefused(f"no {BIBLIOGRAPHY} in {out_dir}; run an import first")

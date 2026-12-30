@@ -102,6 +102,7 @@ class OpenAlexClient:  # pylint: disable=too-many-instance-attributes
         refresh: bool = False,
         mailto: str | None = None,
         base: str = "https://api.openalex.org",
+        select: str = SELECT,
     ) -> None:
         self._api_key = api_key
         self._cache = cache
@@ -111,12 +112,13 @@ class OpenAlexClient:  # pylint: disable=too-many-instance-attributes
         self._refresh = refresh
         self._mailto = mailto
         self._base = base
+        self._select = select
         self._last_request: float | None = None
         self.counts = Counts()
 
     def work(self, ref: str) -> Work | None:
         """The work for `W…`, `doi:…` or `arxiv:…`; None when OpenAlex has no such work."""
-        path = f"/works/{quote(ref, safe=':/()')}?select={SELECT}"
+        path = f"/works/{quote(ref, safe=':/()')}?select={self._select}"
         response = self._get(path, "single", WORK_AGE, missing_ok=True)
         return work_from_json(json.loads(response.body)) if response.status == 200 else None
 
@@ -125,7 +127,7 @@ class OpenAlexClient:  # pylint: disable=too-many-instance-attributes
         works: list[Work] = []
         for start in range(0, len(ids), BATCH):
             batch = "|".join(quote(i, safe="") for i in ids[start : start + BATCH])
-            path = f"/works?filter=ids.openalex:{batch}&per_page={BATCH}&select={SELECT}"
+            path = f"/works?filter=ids.openalex:{batch}&per_page={BATCH}&select={self._select}"
             works += [work_from_json(item) for item in self._results(path, "list", WORK_AGE)]
         return works
 
@@ -154,7 +156,9 @@ class OpenAlexClient:  # pylint: disable=too-many-instance-attributes
         if not plain:
             return []
         phrase = quote(f'"{plain}"')
-        path = f"/works?filter=title.search:{phrase}&per_page={SEARCH_RESULTS}&select={SELECT}"
+        path = (
+            f"/works?filter=title.search:{phrase}&per_page={SEARCH_RESULTS}&select={self._select}"
+        )
         return [work_from_json(item) for item in self._results(path, "search", LIST_AGE)]
 
     def _results(self, path: str, kind: str, age: timedelta) -> list[dict[str, Any]]:
