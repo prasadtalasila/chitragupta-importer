@@ -16,7 +16,8 @@ from chitragupta_importer.sources.bib.openalex_pdf import PRICE
 class BibSummary:  # pylint: disable=too-many-instance-attributes
     """The outcome of a run, filled in as it goes; citekeys are the input's.
 
-    `sources` pairs each included entry with `openalex`, `arxiv` or `kept`;
+    `sources` pairs each included entry with `local`, `openalex`, `arxiv` or
+    `kept`;
     `left_out` and `skipped` pair an entry with the reason; `notes` are lines to
     check; `unwritten_renames` are those a draft needs by hand.
     """
@@ -41,12 +42,12 @@ def printable(text: str) -> str:
 
 
 def download_estimate(openalex: int, arxiv: int, interval: float) -> str:
-    """The line printed before the first download: how many, their cost and the least time."""
+    """The line printed before the first download: how many, their cost and the rough time."""
     seconds = (openalex + arxiv) * interval
     time = f"{seconds:.0f} seconds" if seconds < 120 else f"{seconds / 60:.0f} minutes"
     return (
         f"downloading {openalex + arxiv} PDFs: {openalex} from OpenAlex"
-        f" (${openalex * PRICE:.2f}), {arxiv} from arXiv; at least {time}"
+        f" (${openalex * PRICE:.2f}), {arxiv} from arXiv; about {time}"
     )
 
 
@@ -56,6 +57,7 @@ def _table(summary: BibSummary) -> Table:
     table.add_column("count", justify="right")
     rows = {
         "included": len(summary.sources),
+        "your own PDF": summary.count("local"),
         "PDF from OpenAlex": summary.count("openalex"),
         "PDF from arXiv": summary.count("arxiv"),
         "PDF already here": summary.count("kept"),

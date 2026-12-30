@@ -18,6 +18,9 @@ _FIELDS = (
     *(name for name in FIELD_ORDER if name not in _GENERATED),
     *("organization", "howpublished", "eprint", "archiveprefix", "oa_url", "pdf_url"),
 )
+# What differs between the versions of a paper, so is taken only from the one cited.
+_OF_ONE_VERSION = ("volume", "number", "pages", "publisher", "journal")
+_REPORTS = ("techreport", "report")
 _FROM_OPENALEX = ("oa_url", "pdf_url")
 _LINKS = ("url", "doi")
 _TYPES = frozenset(
@@ -100,6 +103,29 @@ def _openalex_fields(match: Match) -> dict[str, str]:
     return {name: escape(v) for name, v in plain.items() if len(v) <= limits[name]}
 
 
+def _is_version_cited(match: Match) -> bool:
+    """Whether the work is the version the user cites: the same DOI, or year and kind agree."""
+    entry, work = match.entry, match.work
+    if entry.doi and entry.doi == work.doi:
+        return True
+    same_kind = (entry.entry_type in _REPORTS) == (work.work_type == "report")
+    return same_kind and entry.year in (None, work.year)
+
+
+def _version_note(match: Match, withheld: list[str]) -> str:
+    """Which version was used, if the user should know; "" otherwise."""
+    if not (match.other_versions or withheld):
+        return ""
+    work = match.work
+    note = f"used the {work.year or 'undated'} version ({work.doi or work.id})"
+    if match.other_versions:
+        note = f"OpenAlex lists it more than once; {note}"
+    if withheld:
+        kind = work.work_type or "work"
+        note += f"; {', '.join(withheld)} not filled in, since this {kind} is not the version cited"
+    return note
+
+
 def _links(match: Match, notes: list[str]) -> dict[str, str]:
     """The identifiers and addresses, from OpenAlex before the user's file."""
     own = match.entry.fields
@@ -117,14 +143,17 @@ def _links(match: Match, notes: list[str]) -> dict[str, str]:
 
 
 def merged_fields(match: Match) -> tuple[dict[str, str], tuple[str, ...]]:
-    """The entry's fields, ready to write, and a note for each value changed or missing."""
+    """The entry's fields, ready to write, and notes on what was changed, is missing or differs."""
     notes: list[str] = []
     fields = _own_fields(match, notes)
-    for name, value in _openalex_fields(match).items():
-        fields.setdefault(name, value)
+    gaps = {n: v for n, v in _openalex_fields(match).items() if v and n not in fields}
+    withheld = [] if _is_version_cited(match) else [n for n in _OF_ONE_VERSION if n in gaps]
+    fields |= {name: value for name, value in gaps.items() if name not in withheld}
     fields |= _links(match, notes)
     if match.entry.entry_type in ("inproceedings", "incollection") and "booktitle" not in fields:
         notes.append("booktitle: missing")
+    if version := _version_note(match, withheld):
+        notes.append(version)
     return fields, tuple(notes)
 
 

@@ -1,5 +1,7 @@
 # The BibTeX import downloads PDFs from OpenAlex and arXiv only
 
+The user's own PDFs can come before both: see ADR-0015.
+
 A `.bib` file has no PDFs, and an entry needs one (ADR-0005), so the `bib`
 command downloads them. This amends ADR-0011's "import runs stay offline",
 which still holds for `zotero`. Rules:

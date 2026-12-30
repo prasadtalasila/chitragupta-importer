@@ -99,8 +99,9 @@ def plan_network(
 ) -> tuple[NetworkPlan, NetworkSummary]:
     """The files a network run would write and its summary; writes only the cache."""
     corpus = read_corpus(bibliography)
-    lock = _parse_lock(lock_text, corpus)
-    matches, cited, citing, newest = _match_and_collect(corpus, lock, client, bounds)
+    matches, cited, citing, newest = _match_and_collect(
+        corpus, _parse_lock(lock_text, corpus), client, bounds
+    )
     titles = {p.citekey: p.title for p in corpus.papers if p.citekey in matches.unmatched}
     selection = select(matches, titles, cited, citing, bounds, newest=newest)
     graph = build_graph(corpus, matches, selection, today)
@@ -116,8 +117,10 @@ def plan_network(
         counts=client.counts,
         same_work={key: why.holder for key, why in matches.unmatched.items() if why.holder},
     )
-    gexf = gexf_text(graph, description_for(corpus, bounds))
-    return NetworkPlan(gexf, format_openalex_lock(matches.lock)), summary
+    plan = NetworkPlan(
+        gexf_text(graph, description_for(corpus, bounds)), format_openalex_lock(matches.lock)
+    )
+    return plan, summary
 
 
 def _read(path: Path, what: str) -> str:

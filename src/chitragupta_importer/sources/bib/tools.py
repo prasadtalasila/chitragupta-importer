@@ -12,6 +12,7 @@ from chitragupta_importer.network.works import BIB_SELECT
 from chitragupta_importer.sources.bib.arxiv import ArxivPdfs
 from chitragupta_importer.sources.bib.download import Downloader, urllib_open
 from chitragupta_importer.sources.bib.finder import PdfFinder
+from chitragupta_importer.sources.bib.local_pdf import PdfFolder
 from chitragupta_importer.sources.bib.openalex_pdf import OpenAlexPdfs
 from chitragupta_importer.sources.bib.run import Progress, Tools
 
@@ -32,11 +33,19 @@ class DryRunCache(ResponseCache):
         self._kept[key] = (status, body)
 
 
-def make_tools(out: Path, progress: Progress, *, dry_run: bool) -> Tools:
-    """The tools for `out`; NetworkRefused when OPENALEX_API_KEY is not set."""
+def make_tools(
+    out: Path, progress: Progress, *, dry_run: bool, pdf_dir: Path | None = None
+) -> Tools:
+    """The tools for `out`, with the user's own PDFs in `pdf_dir`.
+
+    NetworkRefused when OPENALEX_API_KEY is not set, ImportRefused when the
+    two directories overlap.
+    """
+    folder = None if pdf_dir is None else PdfFolder(pdf_dir, out)
     key = openalex_key()
     clock = SystemClock()
     cache = (DryRunCache if dry_run else ResponseCache)(out / CACHE, clock.now)
     client = OpenAlexClient(key, cache, urllib_transport, clock, select=BIB_SELECT)
     downloader = Downloader(urllib_open, clock)
-    return Tools(client, PdfFinder(OpenAlexPdfs(downloader, key), ArxivPdfs(downloader)), progress)
+    finder = PdfFinder(OpenAlexPdfs(downloader, key), ArxivPdfs(downloader))
+    return Tools(client, finder, progress, folder)

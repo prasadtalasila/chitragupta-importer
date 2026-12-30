@@ -181,7 +181,7 @@ an import (this also fixes the bibliography); or pin the right OpenAlex ID in
    `--max-citing-per-paper` works that cite it, most cited first (the
    owner's choice), one list request per corpus paper. When that list is
    full, fetch as many again, newest first, unless `--max-newest-citing` is 0
-   (added in 0.7.0). A shorter list already holds every citing work. Then
+   (added in 0.8.0). A shorter list already holds every citing work. Then
    fetch the
    candidates' `referenced_works`, up to 100 IDs per list request
    (`filter=ids.openalex:W…|W…`, `select=id,referenced_works`), and count how
