@@ -32,7 +32,7 @@ def test_cited_below_min_links_not_fetched(tmp_path):
     client = make_client(
         tmp_path, responses={"filter=cites:": id_list(), "ids.openalex:": results("W10")}
     )
-    cited, citing = collect(matches, client, Bounds(min_links=3))
+    cited, citing, _ = collect(matches, client, Bounds(min_links=3))
     assert list(cited) == ["W10"]
     assert not citing
     fetched = [c for c in client.transport.calls if "ids.openalex:" in c]
@@ -51,7 +51,7 @@ def test_citing_union_excludes_corpus(tmp_path):
             "ids.openalex:": results("W5", "W6"),
         },
     )
-    cited, citing = collect(matches, client, Bounds())
+    cited, citing, _ = collect(matches, client, Bounds())
     assert not cited
     assert list(citing) == ["W5", "W6"]
 
@@ -59,7 +59,7 @@ def test_citing_union_excludes_corpus(tmp_path):
 def test_merged_work_is_keyed_by_returned_id(tmp_path):
     matches = corpus(a=["W10"])
     client = make_client(tmp_path, responses={"cites:": id_list(), "ids.openalex:": results("W99")})
-    cited, _ = collect(matches, client, Bounds(min_links=1))
+    cited, _, _ = collect(matches, client, Bounds(min_links=1))
     assert list(cited) == ["W99"]
 
 
@@ -81,3 +81,34 @@ def test_requests_in_sorted_order(tmp_path):
     assert "cites:Wa" in calls[1]
     assert "cites:Wb" in calls[2]
     assert "ids.openalex:W7|W8|W9" in calls[3]
+
+
+FULL_LISTS = {
+    "cites:Wa&sort=cited_by_count": id_list("W5", "W6"),
+    "cites:Wa&sort=publication_date": id_list("W6", "W7", "Wa"),
+    "ids.openalex:W5|W6&": results("W5", "W6"),
+    "ids.openalex:W7&": results("W7"),
+}
+
+
+def test_newest_kept_apart_from_most_cited(tmp_path):
+    client = make_client(tmp_path, responses=FULL_LISTS)
+    _, citing, newest = collect(corpus(a=[]), client, Bounds(max_citing_per_paper=2))
+    assert list(citing) == ["W5", "W6"]
+    assert sorted(newest) == ["W6", "W7"]
+
+
+def test_newest_not_asked_for_when_most_cited_list_is_short(tmp_path):
+    client = make_client(
+        tmp_path, responses={"cites:Wa": id_list("W5"), "ids.openalex:": results("W5")}
+    )
+    _, _, newest = collect(corpus(a=[]), client, Bounds(max_citing_per_paper=2))
+    assert not newest
+    assert not [c for c in client.transport.calls if "publication_date" in c]
+
+
+def test_newest_not_asked_for_when_turned_off(tmp_path):
+    client = make_client(tmp_path, responses=FULL_LISTS)
+    bounds = Bounds(max_citing_per_paper=2, max_newest_citing=0)
+    assert not collect(corpus(a=[]), client, bounds)[2]
+    assert not [c for c in client.transport.calls if "publication_date" in c]

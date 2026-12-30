@@ -162,10 +162,19 @@ def bib(bib: Path, pdf_dir: Path | None, out: Path, dry_run: bool) -> None:
     print_bib_summary(summary, Console())
 
 
+def _bound(name: str, default: int, text: str, minimum: int = 1):
+    """An option that limits the size of the network."""
+    kind = click.IntRange(min=minimum)
+    return click.option(name, default=default, show_default=True, type=kind, help=text)
+
+
 @main.command("network")
 @click.option_panel("Locations", options=["--out"])
 @click.option_panel(
-    "Bounds", options=["--max-cited", "--max-citing", "--max-citing-per-paper", "--min-links"]
+    "Bounds",
+    options=(
+        "--max-cited --max-citing --max-newest-citing --max-citing-per-paper --min-links"
+    ).split(),
 )
 @click.option_panel("OpenAlex", options=["--request-interval", "--refresh", "--mailto"])
 @click.option(
@@ -175,34 +184,20 @@ def bib(bib: Path, pdf_dir: Path | None, out: Path, dry_run: bool) -> None:
     help="Papers directory holding bibliography.bib; the network, its lock and the response"
     " cache are written inside it.",
 )
-@click.option(
-    "--max-cited",
-    default=50,
-    show_default=True,
-    type=click.IntRange(min=1),
-    help="Most papers cited by the library to keep.",
+@_bound("--max-cited", 50, "Most papers cited by the library to keep.")
+@_bound("--max-citing", 50, "Most papers citing the library to keep.")
+@_bound(
+    "--max-newest-citing",
+    20,
+    "Newest papers citing the library to keep as well; 0 for none.",
+    minimum=0,
 )
-@click.option(
-    "--max-citing",
-    default=50,
-    show_default=True,
-    type=click.IntRange(min=1),
-    help="Most papers citing the library to keep.",
-)
-@click.option(
+@_bound(
     "--max-citing-per-paper",
-    default=50,
-    show_default=True,
-    type=click.IntRange(min=1),
-    help="Most citing papers to fetch for each library paper.",
+    50,
+    "Most citing papers to fetch for each library paper: the most cited, then the newest.",
 )
-@click.option(
-    "--min-links",
-    default=3,
-    show_default=True,
-    type=click.IntRange(min=1),
-    help="Fewest links to the library an outside paper needs to be kept.",
-)
+@_bound("--min-links", 3, "Fewest links to the library an outside paper needs to be kept.")
 @click.option(
     "--request-interval",
     default=1.0,
@@ -216,6 +211,7 @@ def network(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     out: Path,
     max_cited: int,
     max_citing: int,
+    max_newest_citing: int,
     max_citing_per_paper: int,
     min_links: int,
     request_interval: float,
@@ -228,7 +224,7 @@ def network(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     openalex.lock beside it, and prints a summary. Needs OPENALEX_API_KEY in
     the environment. A refused run writes nothing and exits 1.
     """
-    bounds = Bounds(max_cited, max_citing, max_citing_per_paper, min_links)
+    bounds = Bounds(max_cited, max_citing, max_citing_per_paper, min_links, max_newest_citing)
     try:
         client = make_openalex_client(
             out, interval=request_interval, refresh=refresh, mailto=mailto

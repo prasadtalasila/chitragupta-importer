@@ -226,12 +226,21 @@ These options keep it small:
 | :--- | :--- | :--- |
 | `--max-cited` | 50 | outside papers that your papers cite |
 | `--max-citing` | 50 | outside papers that cite yours |
-| `--max-citing-per-paper` | 50 | citing papers fetched for each of your papers |
+| `--max-newest-citing` | 20 | newest papers that cite yours, kept as well |
+| `--max-citing-per-paper` | 50 | citing papers fetched for each of your papers: the most cited, then the newest |
 | `--min-links` | 3 | fewest links to your papers that an outside paper needs |
 
-A first build costs about $0.10 of the daily $1, plus $1 for every 1,000 title
-searches. Looking up a single work is free, and lists cost $0.10 per 1,000
-requests. The summary shows the number of requests and the estimated cost.
+`--max-citing` keeps the papers with the most links to yours, chosen from the
+most cited. `--max-newest-citing` adds more, ranked by year and then by
+citations, so that a recent paper can appear before it is widely cited. Many
+have few citations or none yet, so treat them as leads. `0` turns them off and
+saves the extra requests. A paper of yours with fewer than 50 citing papers adds
+none, since they are all among its most cited.
+
+For 600 papers, a first build costs about $0.10 to $0.20 of the daily $1, plus
+$1 for every 1,000 title searches. Looking up a single work is free, and lists
+cost $0.10 per 1,000 requests. The summary shows the number of requests and the
+estimated cost.
 
 The importer sends at most one request per second; `--request-interval` makes it
 slower. Responses are cached in `papers/.openalex-cache/`: works for 180 days,

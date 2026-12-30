@@ -61,8 +61,8 @@ its output.
 
 For a change to OpenAlex matching or to the bounds, also run the
 benchmark, which makes three cold builds with `OPENALEX_API_KEY` set. They
-take one to two hours, and about $0.6 of the daily budget; run it on a day
-without another cold build:
+take two to three hours, and up to about $1, the whole daily budget; run it
+on a day without another cold build:
 
 ```bash
 uv run python scripts/benchmark_network.py --merge-duplicates ~/Zotero

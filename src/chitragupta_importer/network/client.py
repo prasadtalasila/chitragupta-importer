@@ -131,14 +131,15 @@ class OpenAlexClient:  # pylint: disable=too-many-instance-attributes
             works += [work_from_json(item) for item in self._results(path, "list", WORK_AGE)]
         return works
 
-    def citing(self, work_id: str, limit: int) -> list[str]:
-        """IDs of up to `limit` works citing `work_id`, most cited first."""
+    def citing(self, work_id: str, limit: int, *, newest: bool = False) -> list[str]:
+        """IDs of up to `limit` works citing `work_id`, most cited or newest first."""
+        sort = "publication_date" if newest else "cited_by_count"
         size = min(limit, BATCH)
         ids: list[str] = []
         page = 1
         while len(ids) < limit:
             path = (
-                f"/works?filter=cites:{quote(work_id, safe='')}&sort=cited_by_count:desc"
+                f"/works?filter=cites:{quote(work_id, safe='')}&sort={sort}:desc"
                 f"&per_page={size}&page={page}&select=id"
             )
             found = [short_id(item["id"]) for item in self._results(path, "list", LIST_AGE)]

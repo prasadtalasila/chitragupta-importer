@@ -7,7 +7,7 @@ from pathlib import Path
 from chitragupta_importer.model import Item
 from chitragupta_importer.pdfs import is_pdf
 
-_DOI_PREFIX = re.compile(r"^(https://doi\.org/|http://dx\.doi\.org/|doi:)")
+_DOI_PREFIX = re.compile(r"^(https?://(dx\.|www\.)?doi\.org/|doi:)")
 _EXTRA_DOI = re.compile(r"^DOI:(.*)$", re.MULTILINE)
 # (path, size, modification time) -> SHA-256 hex digest, for one import run.
 _HASHES: dict[tuple[str, int, int], str] = {}

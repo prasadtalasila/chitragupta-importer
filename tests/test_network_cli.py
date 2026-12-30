@@ -47,6 +47,7 @@ def test_help_lists_options():
         "--max-cited",
         "--max-citing",
         "--max-citing-per-paper",
+        "--max-newest-citing",
         "--min-links",
         "--request-interval",
         "--refresh",
@@ -98,6 +99,7 @@ def test_summary_table_and_unmatched_citekeys():
         nodes=9,
         edges=12,
         counts=Counts(single=2, list=10, search=3, cache_hits=5, remaining="$1.50"),
+        newest=17,
     )
     from rich.console import Console  # pylint: disable=import-outside-toplevel
 
@@ -106,6 +108,7 @@ def test_summary_table_and_unmatched_citekeys():
     text = console.export_text()
     assert "$0.0040" in text
     assert "1.50" in text
+    assert "17" in text
     assert "k4" in text
     assert "k5" not in text
 

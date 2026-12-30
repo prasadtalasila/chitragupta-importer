@@ -153,6 +153,12 @@ def test_citing_stops_at_limit_and_uses_small_pages(tmp_path):
     assert len(client.transport.calls) == 1
 
 
+def test_citing_newest_sorts_by_date(tmp_path):
+    client = make_client(tmp_path / "cache", responses={"&page=1&": page("W1")})
+    assert client.citing("W9", 2, newest=True) == ["W1"]
+    assert "filter=cites:W9&sort=publication_date:desc" in client.transport.calls[0]
+
+
 def test_works_by_ids_batches_by_100(tmp_path):
     ids = [f"W{n}" for n in range(150)]
     results = json_response({"results": [work_json("W0")]})
