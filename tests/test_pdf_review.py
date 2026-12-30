@@ -134,3 +134,23 @@ def test_sideways_text_is_not_the_title(tmp_path):
 def test_each_xmp_property_is_read_once():
     nested = '<a xmlns:d="http://purl.org/dc/elements/1.1/">' + "<d:title>" * 20_000
     assert not xmp_fields(nested + "</d:title>" * 20_000 + "</a>")
+
+
+@pytest.mark.parametrize("name", ["files/" + "x" * 300 + ".pdf", "files/a\x00.pdf"])
+def test_a_file_field_that_is_no_path_stops_no_run(dirs, name):
+    pdfs, out = dirs
+    out.mkdir()
+    (out / "bibliography.bib").write_text(f"@misc{{mine,\n  file = {{{name}}}\n}}\n")
+    write_pdf(pdfs / "a.pdf", title="Fog")
+
+    assert [made for made, _ in import_pdfs(pdfs, out).added] == ["a.pdf"]
+
+
+def test_an_empty_xmp_property_hides_no_later_one():
+    xml = '<a xmlns:d="http://purl.org/dc/elements/1.1/"><d:title/><d:title>Real</d:title></a>'
+    assert xmp_fields(xml) == {"title": ["Real"]}
+
+
+def test_latex_accents_do_not_make_an_author_junk(tmp_path):
+    path = write_pdf(tmp_path / "a.pdf", title="Fog", author='J\\"org M\\"uller; Ada Lovelace')
+    assert describe(path).fields["author"] == 'J"org M"uller and Ada Lovelace'

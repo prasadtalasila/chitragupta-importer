@@ -23,11 +23,17 @@ def _named_pdfs(value: str, out: Path) -> set[Identifier]:
     """The hashes of the PDFs that a `file` field names inside `out/files`."""
     files = (out / FILES).resolve()
     paths = (out / (p[1] if len(p) == 3 else ":".join(p)) for p in file_parts(value))
-    return {
-        ("pdf", hash_file(path))
-        for path in paths
-        if path.resolve().is_relative_to(files) and path.is_file()
-    }
+    return {found for path in paths if (found := _hash_inside(path, files))}
+
+
+def _hash_inside(path: Path, files: Path) -> Identifier | None:
+    """The hash of a PDF inside `files`; None for any other path, or no path at all."""
+    try:
+        if path.resolve().is_relative_to(files) and path.is_file():
+            return ("pdf", hash_file(path))
+    except (OSError, ValueError):  # a name too long, or with a NUL
+        pass
+    return None
 
 
 class Known:

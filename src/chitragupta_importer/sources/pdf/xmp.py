@@ -1,5 +1,6 @@
 """The fields a PDF's XMP metadata names. The XML is untrusted."""
 
+import re
 from xml.etree import ElementTree
 
 from chitragupta_importer.latex import clean
@@ -16,8 +17,8 @@ _PRISM = {
 
 def plain(text: str) -> str:
     """One line, without the braces and backslashes that LaTeX would act on."""
-    # A backslash stays visible as `/`, so that a Windows login is still told apart.
-    return clean(text.translate(str.maketrans({"{": None, "}": None, "\\": "/"})))
+    # A backslash before a letter stays visible as `/`, to tell a Windows login apart.
+    return clean(re.sub(r"\\(?=\w)", "/", text).translate(str.maketrans("", "", "{}\\")))
 
 
 def _field(tag: str) -> str:
@@ -58,7 +59,8 @@ def xmp_fields(xml: str) -> dict[str, list[str]]:
                 found.setdefault(name, [text])
         # Only the outermost: walking each of many nested ones takes quadratic time.
         if (name := _field(element.tag)) and name not in tried:
-            tried.add(name)
+            if len(element) or (element.text or "").strip():
+                tried.add(name)
             if values := _values(element):
                 found[name] = values
     return found
