@@ -116,6 +116,14 @@ def test_summary_counts(tmp_path):
     assert plan.lock == "a\tW1\nb\tW2\n"
 
 
+def test_newest_counted_apart_from_citing(tmp_path):
+    client = make_client(tmp_path, responses=RESPONSES)
+    bounds = Bounds(max_citing=1, max_citing_per_paper=2, min_links=1)
+    _, summary = plan_network("\n".join([A, B]), "", client, bounds, TODAY)
+    assert summary.kept[1] == 1
+    assert summary.newest == 1
+
+
 def test_renamed_paper_stays_pinned_on_the_next_run(tmp_path):
     bibliography = entry("aaa") + "\n@comment{cg-renames v1\nzzz\taaa\n}\n"
     responses = {"works/W1?": json_response(work_json("W1")), "cites:W1": ids()}

@@ -141,10 +141,11 @@ def test_citations_recent_uses_three_years():
 
 
 def test_description_for_lines():
-    bounds = Bounds(1, 2, 3, 4)
+    bounds = Bounds(1, 2, 3, 4, 5)
     assert description_for(corpus(), bounds) == {
         "format": "cg-citation-network", "version": "1", "bibliography_sha256": "abc123",
         "max_cited": "1", "max_citing": "2", "max_citing_per_paper": "3", "min_links": "4",
+        "max_newest_citing": "5",
     }  # fmt: skip
 
 

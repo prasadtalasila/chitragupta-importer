@@ -25,23 +25,31 @@ def _cited_ids(matches: MatchResult, min_links: int) -> set[str]:
     return {ref for ref, count in links.items() if count >= min_links}
 
 
-def _citing_ids(matches: MatchResult, client: OpenAlexClient, per_paper: int) -> set[str]:
-    """Outside IDs citing any matched work: each one's most cited and newest."""
+def _citing_ids(
+    matches: MatchResult, client: OpenAlexClient, bounds: Bounds
+) -> tuple[set[str], set[str]]:
+    """Outside IDs among the (most cited, newest) works citing each matched work."""
     corpus = {work.id for work in matches.works.values()}
-    found: set[str] = set()
+    limit = bounds.max_citing_per_paper
+    most_cited: set[str] = set()
+    newest: set[str] = set()
     for citekey in sorted(matches.works):
         work_id = matches.works[citekey].id
-        most_cited = client.citing(work_id, per_paper)
-        found.update(most_cited)
-        if len(most_cited) == per_paper:  # a shorter list already holds every citing work
-            found.update(client.citing(work_id, per_paper, newest=True))
-    return found - corpus
+        found = client.citing(work_id, limit)
+        most_cited.update(found)
+        # A list shorter than the limit already holds every citing work.
+        if bounds.max_newest_citing and len(found) == limit:
+            newest.update(client.citing(work_id, limit, newest=True))
+    return most_cited - corpus, newest - corpus
 
 
 def collect(
     matches: MatchResult, client: OpenAlexClient, bounds: Bounds
-) -> tuple[dict[str, Work], dict[str, Work]]:
-    """The (cited, citing) candidate works, in the form `select` takes."""
+) -> tuple[dict[str, Work], dict[str, Work], dict[str, Work]]:
+    """The (cited, citing, newest) candidate works, in the form `select` takes."""
     cited = _fetch(client, _cited_ids(matches, bounds.min_links))
-    citing = _fetch(client, _citing_ids(matches, client, bounds.max_citing_per_paper))
-    return cited, citing
+    most_cited_ids, newest_ids = _citing_ids(matches, client, bounds)
+    citing = _fetch(client, most_cited_ids)
+    newest = _fetch(client, newest_ids - most_cited_ids)
+    newest |= {i: work for i, work in citing.items() if i in newest_ids}
+    return cited, citing, newest

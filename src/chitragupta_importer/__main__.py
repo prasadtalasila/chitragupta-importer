@@ -157,7 +157,10 @@ def bib(bib: Path, out: Path, dry_run: bool) -> None:
 @main.command("network")
 @click.option_panel("Locations", options=["--out"])
 @click.option_panel(
-    "Bounds", options=["--max-cited", "--max-citing", "--max-citing-per-paper", "--min-links"]
+    "Bounds",
+    options=(
+        "--max-cited --max-citing --max-newest-citing --max-citing-per-paper --min-links"
+    ).split(),
 )
 @click.option_panel("OpenAlex", options=["--request-interval", "--refresh", "--mailto"])
 @click.option(
@@ -182,11 +185,18 @@ def bib(bib: Path, out: Path, dry_run: bool) -> None:
     help="Most papers citing the library to keep.",
 )
 @click.option(
+    "--max-newest-citing",
+    default=20,
+    show_default=True,
+    type=click.IntRange(min=0),
+    help="Newest papers citing the library to keep as well; 0 for none.",
+)
+@click.option(
     "--max-citing-per-paper",
     default=50,
     show_default=True,
     type=click.IntRange(min=1),
-    help="Most citing papers to fetch for each library paper, by citations and again by date.",
+    help="Most citing papers to fetch for each library paper: the most cited, then the newest.",
 )
 @click.option(
     "--min-links",
@@ -208,6 +218,7 @@ def network(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     out: Path,
     max_cited: int,
     max_citing: int,
+    max_newest_citing: int,
     max_citing_per_paper: int,
     min_links: int,
     request_interval: float,
@@ -220,7 +231,7 @@ def network(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     openalex.lock beside it, and prints a summary. Needs OPENALEX_API_KEY in
     the environment. A refused run writes nothing and exits 1.
     """
-    bounds = Bounds(max_cited, max_citing, max_citing_per_paper, min_links)
+    bounds = Bounds(max_cited, max_citing, max_citing_per_paper, min_links, max_newest_citing)
     try:
         client = make_openalex_client(
             out, interval=request_interval, refresh=refresh, mailto=mailto

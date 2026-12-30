@@ -71,6 +71,7 @@ def _counts(summary: NetworkSummary) -> Table:
     for role, seen, kept in (("cited", *_pair(summary, 0)), ("citing", *_pair(summary, 1))):
         table.add_row(f"{role} seen", str(seen))
         table.add_row(f"{role} kept", str(kept))
+    table.add_row("newest citing kept", str(summary.newest))
     table.add_row("nodes", str(summary.nodes))
     table.add_row("edges", str(summary.edges))
     for label, value in _request_rows(summary.counts):

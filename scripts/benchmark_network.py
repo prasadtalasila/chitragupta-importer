@@ -9,7 +9,7 @@ to N and plans the network with a fresh, empty response cache (a cold build),
 and prints one line of aggregate numbers:
 
     max=<N> requests single/list/search=<a>/<b>/<c> cost=$<x> time=<s>s
-    cited kept=<k> citing kept=<k> nodes=<n> edges=<e> size=<bytes>
+    cited kept=<k> citing kept=<k> newest kept=<k> nodes=<n> edges=<e> size=<bytes>
 
 Prints aggregate counts, and on a refusal the refusal message; never the
 key. A cold build makes thousands of requests at one per second, so the
@@ -71,6 +71,7 @@ def _cold_build(bibliography: str, limit: int) -> str:
         f"max={limit} requests single/list/search="
         f"{counts.single}/{counts.list}/{counts.search} cost=${cost:.4f} "
         f"time={seconds:.0f}s cited kept={summary.kept[0]} citing kept={summary.kept[1]} "
+        f"newest kept={summary.newest} "
         f"nodes={summary.nodes} edges={summary.edges} size={len(plan.gexf.encode('utf-8'))}"
     )
 

@@ -180,8 +180,9 @@ an import (this also fixes the bibliography); or pin the right OpenAlex ID in
 4. **Citing outside papers:** for each corpus work, fetch up to
    `--max-citing-per-paper` works that cite it, most cited first (the
    owner's choice), one list request per corpus paper. When that list is
-   full, fetch as many again, newest first (added in 0.7.0), so that a recent
-   survey is seen before it is widely cited. Then fetch the
+   full, fetch as many again, newest first, unless `--max-newest-citing` is 0
+   (added in 0.7.0). A shorter list already holds every citing work. Then
+   fetch the
    candidates' `referenced_works`, up to 100 IDs per list request
    (`filter=ids.openalex:W…|W…`, `select=id,referenced_works`), and count how
    many corpus papers each cites, so the count is exact, not limited to the
@@ -198,7 +199,13 @@ an import (this also fixes the bibliography); or pin the right OpenAlex ID in
    cite it, and a citing candidate if it cites at least `--min-links` corpus
    papers. Then keep the top `--max-cited` cited and the
    top `--max-citing` citing papers, ranked by that count, ties broken by
-   global citation count and then by OpenAlex ID.
+   global citation count and then by OpenAlex ID. Only works from the
+   most-cited lists compete for the `--max-citing` places. Works from the
+   newest lists fill `--max-newest-citing` places of their own, so they never
+   push one out: those with at least `--min-links` links, ranked by
+   publication year, then by global citation count, then by OpenAlex ID (the
+   owner's choice). A paper already kept is skipped, so duplicates do not use
+   up places. There is no limit on age, and a future year ranks first.
 7. Fetch the outside papers kept, up to 100 per list request: the same
    attribute fields as in step 1, plus title, first three authors, year,
    venue, DOI and `open_access.oa_url`. A corpus node carries no title,
@@ -221,7 +228,8 @@ request, and so miss the cache, every day.
 | :--- | :--- | :--- |
 | `--max-cited` | 50 | Outside papers kept that corpus papers cite |
 | `--max-citing` | 50 | Outside papers kept that cite corpus papers |
-| `--max-citing-per-paper` | 50 | Citing works fetched per corpus paper, by citations and again by date |
+| `--max-citing-per-paper` | 50 | Citing works fetched per corpus paper: the most cited, then the newest |
+| `--max-newest-citing` | 20 | Newest outside papers kept that cite corpus papers, besides those |
 | `--min-links` | 3 | Corpus papers an outside paper must link to |
 
 Corpus nodes are never dropped.
@@ -309,7 +317,8 @@ page where the query allows it.
 ```
 chitragupta-importer network --out papers
     [--max-cited 50] [--max-citing 50] [--max-citing-per-paper 50]
-    [--min-links 3] [--request-interval 1.0] [--refresh] [--mailto EMAIL]
+    [--max-newest-citing 20] [--min-links 3]
+    [--request-interval 1.0] [--refresh] [--mailto EMAIL]
 ```
 
 The summary, printed with `rich` like the import summary: corpus papers

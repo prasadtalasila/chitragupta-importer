@@ -46,6 +46,7 @@ class NetworkSummary:  # pylint: disable=too-many-instance-attributes
     edges: int
     counts: Counts
     same_work: dict[str, str] = field(default_factory=dict)
+    newest: int = 0
 
 
 @dataclass(frozen=True)
@@ -82,11 +83,11 @@ def _unmatched_by_reason(matches: MatchResult) -> dict[str, list[str]]:
 
 
 def _kept(selection: Selection, corpus: Corpus) -> tuple[int, int]:
-    """External nodes with an edge from a corpus node, and with one to a corpus node."""
+    """External nodes a corpus node cites, and those citing one but not kept as newest."""
     keys = {paper.citekey for paper in corpus.papers}
     cited = {b for a, b in selection.edges if a in keys and b not in keys}
     citing = {a for a, b in selection.edges if b in keys and a not in keys}
-    return len(cited), len(citing)
+    return len(cited), len(citing) - len(selection.newest)
 
 
 def plan_network(
@@ -99,9 +100,9 @@ def plan_network(
     """The files a network run would write and its summary; writes only the cache."""
     corpus = read_corpus(bibliography)
     lock = _parse_lock(lock_text, corpus)
-    matches, cited, citing = _match_and_collect(corpus, lock, client, bounds)
+    matches, cited, citing, newest = _match_and_collect(corpus, lock, client, bounds)
     titles = {p.citekey: p.title for p in corpus.papers if p.citekey in matches.unmatched}
-    selection = select(matches, titles, cited, citing, bounds)
+    selection = select(matches, titles, cited, citing, bounds, newest=newest)
     graph = build_graph(corpus, matches, selection, today)
     summary = NetworkSummary(
         matched=dict(Counter(matches.how.values())),
@@ -109,6 +110,7 @@ def plan_network(
         rewrites=matches.rewrites,
         seen=selection.seen,
         kept=_kept(selection, corpus),
+        newest=len(selection.newest),
         nodes=graph.number_of_nodes(),
         edges=graph.number_of_edges(),
         counts=client.counts,

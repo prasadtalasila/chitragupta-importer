@@ -120,6 +120,7 @@ def description_for(corpus: Corpus, bounds: Bounds) -> dict[str, str]:
         "max_citing": str(bounds.max_citing),
         "max_citing_per_paper": str(bounds.max_citing_per_paper),
         "min_links": str(bounds.min_links),
+        "max_newest_citing": str(bounds.max_newest_citing),
     }
 
 

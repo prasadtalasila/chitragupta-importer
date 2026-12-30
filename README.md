@@ -276,9 +276,12 @@ chitragupta-importer network --out papers
 │                                               library to keep. [default: 50] │
 │ --max-citing            INTEGER RANGE [x>=1]  Most papers citing the library │
 │                                               to keep. [default: 50]         │
+│ --max-newest-citing     INTEGER RANGE [x>=0]  Newest papers citing the       │
+│                                               library to keep as well; 0 for │
+│                                               none. [default: 20]            │
 │ --max-citing-per-paper  INTEGER RANGE [x>=1]  Most citing papers to fetch    │
-│                                               for each library paper, by     │
-│                                               citations and again by date.   │
+│                                               for each library paper: the    │
+│                                               most cited, then the newest.   │
 │                                               [default: 50]                  │
 │ --min-links             INTEGER RANGE [x>=1]  Fewest links to the library an │
 │                                               outside paper needs to be      │
@@ -298,17 +301,23 @@ chitragupta-importer network --out papers
 ```
 
 The network holds the library's papers, the outside papers they cite and the
-outside papers that cite them. For each library paper the importer fetches
-its most cited citing papers and, if there are more than those, its newest
-ones, so that a recent survey can appear before it is widely cited. Four
-bounds keep the network small:
+outside papers that cite them. Five bounds keep it small:
 
 | Option | Default | Bounds |
 | :--- | :--- | :--- |
 | `--max-cited` | 50 | outside papers cited by the library |
 | `--max-citing` | 50 | outside papers citing the library |
-| `--max-citing-per-paper` | 50 | citing papers fetched per library paper, by citations and again by date |
+| `--max-newest-citing` | 20 | newest outside papers citing the library, kept as well |
+| `--max-citing-per-paper` | 50 | citing papers fetched per library paper: the most cited, then the newest |
 | `--min-links` | 3 | links to the library an outside paper needs |
+
+`--max-citing` keeps the papers with the most links to the library, chosen
+from the most cited. `--max-newest-citing` adds up to 20 more, so a recent
+paper can appear before it is widely cited. They are ranked by year, then by
+citations; a paper already in the network is skipped, not counted. Many have
+few citations or none yet, so treat them as leads. `0` turns them off and
+saves the extra requests. A library paper with fewer than 50 citing papers
+adds none: they are all among its most cited.
 
 OpenAlex prices requests by kind: looking up one work is free, a list costs
 $0.10 per 1,000 requests and a search $1 per 1,000. For 600 papers, a cold build
