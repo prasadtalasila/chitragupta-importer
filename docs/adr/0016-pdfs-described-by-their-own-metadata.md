@@ -24,4 +24,5 @@ entry is skipped.
   by this command.
 - Entries can be wrong. The user corrects them; reruns keep the corrections.
 - PDFs are untrusted: they are parsed in separate processes, so one that
-  crashes the parser stops no other.
+  crashes the parser stops no other. One not read within the time limit has its
+  process killed and is left out.

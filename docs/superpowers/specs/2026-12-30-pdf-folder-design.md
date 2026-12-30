@@ -1,6 +1,6 @@
 # Importing a folder of PDFs
 
-`chitragupta-importer pdfs --pdf-dir DIR --out PAPERS [--dry-run]` adds an entry
+`chitragupta-importer pdfs --pdf-dir DIR --out PAPERS [--timeout SECONDS] [--dry-run]` adds an entry
 for each PDF of `DIR` to the papers directory, without any network. The reasons
 are in ADR-0016.
 
@@ -8,7 +8,8 @@ are in ADR-0016.
 
 Each visible `*.pdf` directly in `DIR`. A symbolic link, a file over 100 MiB and
 a file that is not a PDF are left out with a reason. `DIR` and `PAPERS` may not
-overlap. A PDF that needs a password is named after its file.
+overlap. A PDF not read within `--timeout` seconds, 15 by default, is left out
+too, so that a pathological file cannot stall the run. A PDF that needs a password is named after its file.
 
 ## Fields
 

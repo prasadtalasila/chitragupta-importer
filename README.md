@@ -234,6 +234,10 @@ right list. The year is often that of the file's creation. The summary lists the
 titles taken from page 1 or the file name. Correct entries in
 `papers/bibliography.bib`; later runs keep your changes.
 
+A PDF that takes more than 15 seconds to read is left out and listed in the
+summary, so that one bad file cannot stall the run. Change the limit with
+`--timeout`, for example `--timeout 60` on a slow disk.
+
 `pdfs` only adds. It never changes or removes an entry, and skips a PDF that
 has, in this order:
 

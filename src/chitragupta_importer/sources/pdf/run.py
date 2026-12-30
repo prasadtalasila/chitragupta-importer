@@ -15,7 +15,7 @@ from chitragupta_importer.sources.bib.entries import BibEntry, bib_entry
 from chitragupta_importer.sources.bib.local_pdf import LocalPdf, PdfFolder, save_local
 from chitragupta_importer.sources.bib.papers import Papers, read_papers
 from chitragupta_importer.sources.bib.pdf_lock import LOCAL, PdfRecord
-from chitragupta_importer.sources.pdf.extract import Found, read_folder
+from chitragupta_importer.sources.pdf.extract import DEFAULT_TIMEOUT, Found, read_folder
 from chitragupta_importer.sources.pdf.known import Known
 from chitragupta_importer.sources.pdf.report import PdfSummary
 
@@ -110,16 +110,18 @@ class _Run:
             self.summary.check.append((path.name, f"title from {found.title_source}"))
 
 
-def import_pdfs(pdf_dir: Path, out: Path, *, dry_run: bool = False) -> PdfSummary:
+def import_pdfs(
+    pdf_dir: Path, out: Path, *, dry_run: bool = False, timeout: float = DEFAULT_TIMEOUT
+) -> PdfSummary:
     """Add an entry to `out` for each PDF of `pdf_dir` that clashes with none there.
 
-    Asks no network. A `dry_run` writes nothing. Raises ImportRefused, and
-    WriteFailed when writing fails part way.
+    Asks no network. A PDF not read within `timeout` seconds is left out. A `dry_run`
+    writes nothing. Raises ImportRefused, and WriteFailed when writing fails part way.
     """
     PdfFolder(pdf_dir, out)
     normalise.clear_hash_cache()
     papers = read_papers(out, CACHE)
-    results = read_folder(pdf_dir)
+    results = read_folder(pdf_dir, timeout=timeout)
     hashes = {found.sha256 for _, found in results if isinstance(found, Found)}
     try:
         run = _Run(papers, hashes, dry_run)
