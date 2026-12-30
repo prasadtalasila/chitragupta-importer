@@ -123,6 +123,19 @@ def test_openalex_doi_with_a_command_is_dropped(doi):
     assert merged({"doi": "10.1000/own"}, doi=f"https://doi.org/{doi}")[0]["doi"] == "10.1000/own"
 
 
+@pytest.mark.parametrize(
+    ("value", "written"),
+    [
+        ("Taylor & Francis", r"Taylor \& Francis"),
+        (r"Taylor \& Francis", r"Taylor \& Francis"),
+        (r"See \url{https://e.org/?a=1&b=2} & more", r"See \url{https://e.org/?a=1&b=2} \& more"),
+    ],
+)
+def test_bare_ampersand_is_escaped_outside_an_address(value, written):
+    found, notes = merged({"publisher": value})
+    assert found["publisher"] == written and not notes
+
+
 def test_hostile_openalex_text_is_escaped():
     found, _ = merged(
         {"journal": None},

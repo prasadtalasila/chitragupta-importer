@@ -81,10 +81,15 @@ class Citekeys:
         return bool(identifiers & match_identifiers(match))
 
     def same_paper(self, match: Match) -> ExistingEntry | None:
-        """The entry of the bibliography with the match's title and one of its identifiers."""
-        title = match.entry.title_key
-        found = (e for e in self._entries.values() if e.title == title and self._shared(match, e))
-        return next(found, None)
+        """The bibliography's entry for the match's paper.
+
+        It has the match's title and one of its identifiers, or a reference
+        manager owns it and its title, authors and year are the match's.
+        """
+        titled = [e for e in self._entries.values() if e.title == match.entry.title_key]
+        shared = [e for e in titled if self._shared(match, e)]
+        byline = [e for e in titled if is_managed(e) and e.byline.agrees(match.entry.byline)]
+        return next(iter(shared + byline), None)
 
     def same_title(self, match: Match) -> list[str]:
         """The citekeys of a reference manager's entries with the match's title."""

@@ -6,6 +6,8 @@ are `bib:<citekey in the file>`. A run carries the other source's entries over
 unchanged. Rules:
 
 - The same paper has one normalised title and shares a DOI, arXiv ID or PDF.
+  Between Zotero and a BibTeX file, one title with the same authors and year
+  is enough: Zotero items often lack a DOI.
   Zotero always wins: a `bib` run skips a paper Zotero gave, and a `zotero`
   run takes over the entry and its citekey.
 - A citekey that another paper has gets a clash suffix.
@@ -29,7 +31,9 @@ is not on a short list is written as plain text.
 
 ## Consequences
 
-- Papers with one title and no shared identifier both stay; the summary names
-  them.
+- Papers with one title but other authors or another year, and no shared
+  identifier, both stay; the summary names them.
+- A conference paper and its journal version from one year, with one title and
+  the same authors, count as one paper when Zotero has either.
 - An entry leaves a `bib` import only when a person deletes it from
   `bibliography.bib`.

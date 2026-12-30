@@ -66,6 +66,7 @@ _ESCAPED = re.compile(r"\\([#$%&_{} ])")
 _COMMAND = re.compile(r"\\([A-Za-z]+|.|$)", re.DOTALL)
 _URL_ARGUMENT = re.compile(r"\\url\s*\{[^{}\\]*\}")
 _ESCAPED_BRACE = re.compile(r"\\[{}]")
+_BARE_AMPERSAND = re.compile(r"(?<!\\)&")
 _COMMENT = re.compile(r"(?<!\\)%")
 _TAG = re.compile(r"</?[A-Za-z][^<>]*>")
 _SAFE_COMMANDS = frozenset([*_ACCENTS, *_LETTERS, *_SYMBOLS, *_FORMATTING, *"#$%&_{} "])
@@ -114,6 +115,13 @@ def _balanced(value: str) -> bool:
         if depth < 0:
             return False
     return depth == 0
+
+
+def escape_ampersands(value: str) -> str:
+    """The value with each bare `&`, an error in LaTeX, as `\\&`; `\\url{...}` is left alone."""
+    addresses = _URL_ARGUMENT.findall(value)
+    texts = [_BARE_AMPERSAND.sub(r"\\&", text) for text in _URL_ARGUMENT.split(value)]
+    return "".join(a + b for a, b in zip(texts, [*addresses, ""], strict=True))
 
 
 def is_safe(value: str) -> bool:

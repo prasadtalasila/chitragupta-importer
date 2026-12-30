@@ -53,7 +53,8 @@ are, with their PDFs, collections and renames.
   holds the entry adds it again.
 - A `zotero` run rebuilds the Zotero entries as before.
 - The same paper has the same title and shares a DOI, arXiv ID or PDF hash
-  (a `bib` run knows no hash before it downloads). It keeps one entry, and
+  (a `bib` run knows no hash before it downloads). Between Zotero and a bib
+  file, the same title, authors and year are enough. It keeps one entry, and
   Zotero always wins: a `bib` run skips it. A `zotero` run drops the bib entry: a new Zotero item
   takes over its citekey, and one that already has a key gets a rename.
 - The same citekey for a different paper gives the newcomer a suffix
@@ -78,8 +79,11 @@ series, not the conference. This command uses its own rule:
 3. Else search by title. Accept a work when the title, the number of
    authors and every surname agree, the years differ by at most 2 and the
    DOIs do not conflict. The venue is not compared.
-4. If a preprint and one published work both pass, take the published one
-   and the preprint's arXiv ID. Any other tie is ambiguous.
+4. If several works pass, they are versions of one paper. Take one with a
+   PDF, at OpenAlex or arXiv; then a published one before a preprint, then
+   one whose PDF OpenAlex holds, then the latest year. The arXiv ID of
+   another version is used when only one is known. The summary names the
+   version taken, unless it only won over a preprint.
 
 Authors are read from `raw_author_name`, the name as printed. OpenAlex's
 `display_name` is a profile name and often differs from it. The `network`
@@ -194,7 +198,8 @@ A bib value is LaTeX. It is kept when its braces pair, counted both with
 and without `\{` and `\}` (parsers differ on these), and every command in
 it is an accent, a special letter, an escaped character, `\url` or one of
 `\emph`, `\textit`, `\textbf`, `\textsc`, `\texttt`, `\textsubscript` and
-`\textsuperscript`. Otherwise the whole value is escaped as plain text
+`\textsuperscript`. A bare `&`, as in `Taylor & Francis`, becomes `\&`.
+Otherwise the whole value is escaped as plain text
 (`bibtex.escape`) and the summary names the entry and field. `url` and
 `doi` use `encode_unpaired_braces`.
 
@@ -242,11 +247,12 @@ stays in the bibliography when OpenAlex no longer matches it.
 Counts of entries included, by PDF source, and left out, then one line per
 entry to check:
 
-- left out: `no match`, `ambiguous match`, `no PDF at OpenAlex or arXiv`,
+- left out: `no match`, `no PDF at OpenAlex or arXiv`,
   `arXiv title differs`, `OpenAlex allowance spent`, `arXiv refused the
   request`, or the failures of
   both downloads: `download failed`, `not a PDF`, `rejected redirect`,
   `too large`;
+- which version was used of a paper OpenAlex lists more than once;
 - arXiv ID taken from the bibliography;
 - PDF from arXiv for an entry with a journal or booktitle: quotes and page
   numbers may differ from the version cited. OpenAlex does not say which

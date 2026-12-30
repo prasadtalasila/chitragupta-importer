@@ -25,7 +25,7 @@ from chitragupta_importer.sources.bib.citekeys import (
 from chitragupta_importer.sources.bib.download import REQUEST_INTERVAL
 from chitragupta_importer.sources.bib.entries import bib_entry
 from chitragupta_importer.sources.bib.finder import NoPdf, PdfFinder
-from chitragupta_importer.sources.bib.match import Match, match_entry
+from chitragupta_importer.sources.bib.match import NO_MATCH, Match, match_entry
 from chitragupta_importer.sources.bib.metadata import merged_fields, render
 from chitragupta_importer.sources.bib.papers import Papers, read_input, read_papers
 from chitragupta_importer.sources.bib.report import BibSummary, download_estimate, printable
@@ -67,8 +67,8 @@ def _matches(parsed: ParsedBibtex, tools: Tools, summary: BibSummary) -> list[Ma
     for fields in parsed.entries:
         entry = bib_entry(fields)
         found = match_entry(entry, tools.client)
-        if isinstance(found, str):
-            summary.left_out.append((entry.citekey, found))
+        if found is None:
+            summary.left_out.append((entry.citekey, NO_MATCH))
             continue
         identifiers = match_identifiers(found)
         holder = next((holders[i] for i in sorted(identifiers) if i in holders), None)
@@ -166,8 +166,13 @@ def _citekey_notes(one: _Placed, summary: BibSummary) -> None:
 
 def _entry_notes(one: _Placed, summary: BibSummary) -> None:
     """Note what the user should check about the paper and its PDF."""
-    fields = one.match.entry.fields
-    if one.match.work.retracted:
+    fields, work = one.match.entry.fields, one.match.work
+    if one.match.other_versions:
+        summary.notes.append(
+            f"{one.key}: OpenAlex lists it more than once; used the {work.year} version"
+            f" ({work.doi or work.id})"
+        )
+    if work.retracted:
         summary.notes.append(f"{one.key}: retracted, according to OpenAlex")
     if one.match.arxiv_from_bib:
         summary.notes.append(f"{one.key}: arXiv ID taken from the BibTeX file")

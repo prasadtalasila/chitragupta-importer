@@ -11,6 +11,7 @@ from functools import cached_property
 from pathlib import Path
 
 from chitragupta_importer.bibfile import ParsedBibtex, parse_bibtex
+from chitragupta_importer.byline import Byline, fields_byline, item_byline
 from chitragupta_importer.citekeys import BIB_PREFIX, DROPPED_PREFIX, RENAMED_PREFIX
 from chitragupta_importer.identity import (
     Identifier,
@@ -42,6 +43,11 @@ class ExistingEntry:
     def identifiers(self) -> set[Identifier]:
         """The entry's DOI, arXiv ID and PDF hash."""
         return entry_identifiers(self.fields, self.pdf)
+
+    @cached_property
+    def byline(self) -> Byline:
+        """The title, authors and year for comparison."""
+        return fields_byline(self.fields)
 
     @property
     def from_bib(self) -> bool:
@@ -83,20 +89,35 @@ def bib_entries(path: Path, lock: Mapping[str, str], files: Path) -> list[Existi
     return [e for e in existing_entries(read_bibliography(path), lock, files) if e.from_bib]
 
 
-def same_paper(item: Item, entry: ExistingEntry) -> bool:
+def _share_identifier(item: Item, entry: ExistingEntry) -> bool:
     """Whether the item and the entry have one title and share an identifier."""
     same_title = bool(entry.title) and item_title(item) == entry.title
     return same_title and bool(item_identifiers(item) & entry.identifiers)
 
 
+def _share_byline(item: Item, entry: ExistingEntry) -> bool:
+    """Whether the item and the entry have the same title, authors and year."""
+    return entry.byline.agrees(item_byline(item))
+
+
+def same_paper(item: Item, entry: ExistingEntry) -> bool:
+    """Whether the item and the entry are the same paper, by either rule."""
+    return _share_identifier(item, entry) or _share_byline(item, entry)
+
+
 def claims(items: Iterable[Item], entries: Iterable[ExistingEntry]) -> dict[str, ExistingEntry]:
-    """The BibTeX entry each item replaces: item ID -> entry, each entry at most once."""
+    """The BibTeX entry each item replaces: item ID -> entry, each entry at most once.
+
+    Every shared identifier counts before any shared byline.
+    """
     left = {entry.citekey: entry for entry in entries}
-    claimed = {}
-    for item in sorted(items, key=lambda i: i.item_id):
-        found = next((e for e in left.values() if same_paper(item, e)), None)
-        if found is not None:
-            claimed[item.item_id] = left.pop(found.citekey)
+    claimed: dict[str, ExistingEntry] = {}
+    ordered = sorted(items, key=lambda i: i.item_id)
+    for same in (_share_identifier, _share_byline):
+        for item in ordered:
+            found = next((e for e in left.values() if same(item, e)), None)
+            if found is not None and item.item_id not in claimed:
+                claimed[item.item_id] = left.pop(found.citekey)
     return claimed
 
 

@@ -185,6 +185,17 @@ def test_notes_name_what_to_check(world):
     ]
 
 
+def test_choice_between_versions_is_noted(world):
+    versions = [openalex_work("W1", pdf=False), openalex_work("W5", publication_year=2021)]
+    world.api["title.search"] = results(*versions)
+    world.files["W5.pdf"] = pdf()
+    summary = world.run(bibtex())
+    assert summary.sources == [("ada2020", "openalex")]
+    assert summary.notes == [
+        "ada2020: OpenAlex lists it more than once; used the 2021 version (10.1000/w5)"
+    ]
+
+
 def test_openalex_failure_refuses_the_run(world):
     world.api["doi:10.1000/w1"] = Response(403, {}, b"")
     with pytest.raises(ImportRefused, match="OpenAlex request failed: .*rerun to resume"):

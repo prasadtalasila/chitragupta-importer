@@ -8,7 +8,7 @@ from chitragupta_importer.bibtex import (
     encode_unpaired_braces,
     escape,
 )
-from chitragupta_importer.latex import clean, decode, is_safe
+from chitragupta_importer.latex import clean, decode, escape_ampersands, is_safe
 from chitragupta_importer.network.works import Work
 from chitragupta_importer.sources.bib.entries import safe_doi
 from chitragupta_importer.sources.bib.match import Match
@@ -51,7 +51,7 @@ def _link(value: str) -> str:
 def _text(name: str, value: str, notes: list[str]) -> str:
     """The user's value if it is safe LaTeX, else its plain text, escaped."""
     if is_safe(value):
-        return value
+        return escape_ampersands(value)
     notes.append(f"{name}: written as plain text (unsafe LaTeX)")
     return escape(decode(value))
 

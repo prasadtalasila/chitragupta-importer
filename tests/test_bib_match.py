@@ -5,8 +5,8 @@ from bib_run_fixture import NOT_FOUND, World, entry, openalex_work, results
 from network_fixture import json_response
 
 from chitragupta_importer.network.works import BIB_SELECT
-from chitragupta_importer.sources.bib.entries import author_names, surname
-from chitragupta_importer.sources.bib.match import AMBIGUOUS, NO_MATCH, match_entry
+from chitragupta_importer.byline import author_names, surname
+from chitragupta_importer.sources.bib.match import match_entry
 
 
 def find(tmp_path, bib_entry, **api):
@@ -92,7 +92,7 @@ def test_match_by_doi_needs_the_same_title(tmp_path):
 def test_wrong_doi_falls_back_to_the_title_and_then_conflicts(tmp_path):
     other = json_response(openalex_work("W9", title="Unrelated"))
     found, _ = find(tmp_path, entry(doi="10.1000/w9"), doi=other, search=results(openalex_work()))
-    assert found == NO_MATCH
+    assert found is None
 
 
 def test_arxiv_link_to_another_work_is_not_a_match(tmp_path):
@@ -131,7 +131,7 @@ def test_series_as_venue_does_not_matter(tmp_path):
 )
 def test_agreement_after_a_title_search(tmp_path, values, work, matched):
     found, _ = find(tmp_path, entry(**values), search=results(openalex_work(**work)))
-    assert (found != NO_MATCH) is matched
+    assert (found is not None) is matched
 
 
 def test_published_work_wins_and_gets_its_preprints_arxiv_id(tmp_path):
@@ -145,9 +145,39 @@ def test_preprints_that_disagree_give_no_arxiv_id(tmp_path):
     assert find(tmp_path, entry(), search=results(openalex_work(), *twins))[0].arxiv == ""
 
 
-def test_two_published_works_are_ambiguous(tmp_path):
-    works = (openalex_work("W1"), openalex_work("W2"))
-    assert find(tmp_path, entry(), search=results(*works))[0] == AMBIGUOUS
+@pytest.mark.parametrize(
+    ("works", "chosen"),
+    [
+        ([{"pdf": False, "publication_year": 2021}, {}], "W2"),
+        ([{"publication_year": 2020}, {"publication_year": 2021}], "W2"),
+        ([{"publication_year": 2021}, {"publication_year": 2020}], "W1"),
+        ([{}, {}], "W1"),
+        ([{"pdf": False}, {"pdf": False, "publication_year": 2021}], "W2"),
+        ([{"pdf": False}, {"type": "preprint"}], "W2"),
+        ([{"pdf": False}, {"type": "preprint", "arxiv": "2305.07244"}], "W1"),
+        (
+            [
+                {"pdf": False, "publication_year": 2021},
+                {},
+                {"type": "preprint", "arxiv": "2305.07244"},
+            ],
+            "W2",
+        ),
+    ],
+)
+def test_of_several_versions_one_with_a_pdf_then_the_latest_is_taken(tmp_path, works, chosen):
+    listed = [openalex_work(f"W{n}", **work) for n, work in enumerate(works, start=1)]
+    for order in (listed, listed[::-1]):
+        assert find(tmp_path, entry(), search=results(*order))[0].work.id == chosen
+
+
+def test_match_says_whether_openalex_lists_another_published_version(tmp_path):
+    preprint = openalex_work("W2", type="preprint", arxiv="2305.07244")
+    alone, _ = find(tmp_path / "a", entry(), search=results(openalex_work("W1"), preprint))
+    several, _ = find(
+        tmp_path / "b", entry(), search=results(openalex_work("W1"), openalex_work("W3"))
+    )
+    assert (alone.other_versions, several.other_versions) == (False, True)
 
 
 def test_lone_preprint_is_taken(tmp_path):
@@ -161,4 +191,4 @@ def test_lone_preprint_is_taken(tmp_path):
 
 
 def test_entry_without_a_title_is_not_looked_up(tmp_path):
-    assert find(tmp_path, entry(title=None)) == (NO_MATCH, [])
+    assert find(tmp_path, entry(title=None)) == (None, [])
