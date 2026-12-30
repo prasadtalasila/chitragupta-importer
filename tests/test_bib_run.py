@@ -192,7 +192,8 @@ def test_choice_between_versions_is_noted(world):
     summary = world.run(bibtex())
     assert summary.sources == [("ada2020", "openalex")]
     assert summary.notes == [
-        "ada2020: OpenAlex lists it more than once; used the 2021 version (10.1000/w5)"
+        "ada2020: OpenAlex lists it more than once; used the 2021 version (10.1000/w5);"
+        " journal not filled in, since this article is not the version cited"
     ]
 
 

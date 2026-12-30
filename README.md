@@ -209,7 +209,10 @@ the day's allowance runs out or the run stops, run the same command again
 later: PDFs already in `papers/` are not downloaded again.
 
 **Fields:** your own values are kept, and OpenAlex fills in missing ones and
-adds `doi`, `oa_url` and `pdf_url`. Only usual BibTeX fields are copied. A
+adds `doi`, `oa_url` and `pdf_url`. If the paper found is another version than
+the one you cite (another year, or a report instead of an article), its volume,
+number, pages, publisher and journal are not filled in, and the summary says
+so. Only usual BibTeX fields are copied. A
 field that is too long is dropped, and one with a LaTeX command other than
 accents and simple formatting is written as plain text; the summary lists both.
 A `file` field is ignored.

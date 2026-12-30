@@ -167,11 +167,6 @@ def _citekey_notes(one: _Placed, summary: BibSummary) -> None:
 def _entry_notes(one: _Placed, summary: BibSummary) -> None:
     """Note what the user should check about the paper and its PDF."""
     fields, work = one.match.entry.fields, one.match.work
-    if one.match.other_versions:
-        summary.notes.append(
-            f"{one.key}: OpenAlex lists it more than once; used the {work.year} version"
-            f" ({work.doi or work.id})"
-        )
     if work.retracted:
         summary.notes.append(f"{one.key}: retracted, according to OpenAlex")
     if one.match.arxiv_from_bib:
