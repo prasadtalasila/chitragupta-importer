@@ -145,11 +145,12 @@ rename is recorded in `papers/renames.lock` and the bibliography's
 The `zotero` and `bib` commands update the same directory: each keeps the
 other's entries, and Zotero wins when both have a paper. The `bib`
 command, and only it, downloads PDFs, from `content.openalex.org` and
-arXiv alone, and records them in `papers/pdfs.lock`. The `network`
+arXiv alone. With `--pdf-dir` it also copies PDFs from that folder, and only
+regular files directly inside it. It records both in `papers/pdfs.lock`. The `network`
 command, and only it, writes `papers/citation-network.gexf` and
 `papers/openalex.lock`. Both use `papers/.openalex-cache/`; a failed
 `network` run leaves only the cache, a failed `bib` run also the PDFs it
-has downloaded and their lock. A `zotero` run records in
+has added and their lock. A `zotero` run records in
 `papers/merges.lock` the duplicate groups that only its bootstrap could see.
 
 The design is in

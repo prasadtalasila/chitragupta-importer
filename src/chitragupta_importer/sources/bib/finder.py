@@ -1,13 +1,14 @@
-"""Getting the PDF of a match: OpenAlex's own copy first, then arXiv."""
+"""Getting the PDF of a match: the user's own first, then OpenAlex's copy, then arXiv."""
 
 from collections.abc import Iterable
 from pathlib import Path
 
 from chitragupta_importer.sources.bib.arxiv import ArxivPdfs
 from chitragupta_importer.sources.bib.download import DownloadFailed, HostClosed
+from chitragupta_importer.sources.bib.local_pdf import save_local
 from chitragupta_importer.sources.bib.match import Match
 from chitragupta_importer.sources.bib.openalex_pdf import OpenAlexPdfs
-from chitragupta_importer.sources.bib.pdf_lock import PdfRecord
+from chitragupta_importer.sources.bib.pdf_lock import LOCAL, PdfRecord
 
 NO_PDF = "no PDF at OpenAlex or arXiv"
 TITLE_DIFFERS = "arXiv title differs"
@@ -35,7 +36,8 @@ class PdfFinder:
 
         A failure is not final: `_check_title` asks again for each match.
         """
-        ids = {m.arxiv for m in matches if not m.work.has_pdf and not _named_by_user(m)}
+        remote = [m for m in matches if m.local is None and not m.work.has_pdf]
+        ids = {m.arxiv for m in remote if not _named_by_user(m)}
         try:
             self._arxiv.fetch_titles(ids - {""})
         except DownloadFailed:
@@ -51,10 +53,12 @@ class PdfFinder:
             raise NoPdf(TITLE_DIFFERS)
 
     def expected(self, match: Match) -> str:
-        """The source `fetch` would try first, `openalex` or `arxiv`, without downloading.
+        """The source `fetch` would try first: `local`, `openalex` or `arxiv`.
 
-        Raises NoPdf when there is none.
+        Downloads nothing. Raises NoPdf when there is none.
         """
+        if match.local is not None:
+            return LOCAL
         if match.work.has_pdf:
             return "openalex"
         if not match.arxiv:
@@ -79,11 +83,14 @@ class PdfFinder:
         return self._arxiv.save(match.arxiv, dest)
 
     def fetch(self, match: Match, dest: Path) -> PdfRecord:
-        """Download the match's PDF to `dest`; raises NoPdf when no source has it.
+        """Copy or download the match's PDF to `dest`; raises NoPdf when no source has it.
 
         When OpenAlex's allowance is spent, arXiv is not tried instead: which
         copy an entry gets must not depend on the day it is imported.
         """
+        local = match.local
+        if local is not None:
+            return PdfRecord(LOCAL, self._try(LOCAL, lambda: save_local(local, dest)))
         reasons = []
         if match.work.has_pdf:
             try:

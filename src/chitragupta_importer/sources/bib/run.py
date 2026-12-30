@@ -12,6 +12,7 @@ from pathlib import Path
 from chitragupta_importer import normalise
 from chitragupta_importer.bibfile import ParsedBibtex
 from chitragupta_importer.citekeys import citekey_problem
+from chitragupta_importer.identity import Identifier
 from chitragupta_importer.inputs import ImportRefused
 from chitragupta_importer.network.client import OpenAlexClient, OpenAlexFailed
 from chitragupta_importer.network.run import CACHE
@@ -25,9 +26,11 @@ from chitragupta_importer.sources.bib.citekeys import (
 from chitragupta_importer.sources.bib.download import REQUEST_INTERVAL
 from chitragupta_importer.sources.bib.entries import bib_entry
 from chitragupta_importer.sources.bib.finder import NoPdf, PdfFinder
-from chitragupta_importer.sources.bib.match import NO_MATCH, Match, match_entry
+from chitragupta_importer.sources.bib.local_pdf import PdfFolder
+from chitragupta_importer.sources.bib.match import NO_MATCH, Match, match_with_pdf
 from chitragupta_importer.sources.bib.metadata import merged_fields, render
 from chitragupta_importer.sources.bib.papers import Papers, read_input, read_papers
+from chitragupta_importer.sources.bib.pdf_lock import LOCAL
 from chitragupta_importer.sources.bib.report import BibSummary, download_estimate, printable
 from chitragupta_importer.write import unreferenced_files
 
@@ -37,11 +40,15 @@ Progress = Callable[[str], None]
 
 @dataclass(frozen=True)
 class Tools:
-    """What a run needs from outside: OpenAlex, the PDF sources and a place for progress."""
+    """What a run needs from outside: OpenAlex, the PDF sources and a place for progress.
+
+    `folder` holds the user's own PDFs, if there are any.
+    """
 
     client: OpenAlexClient
     finder: PdfFinder
     progress: Progress
+    folder: PdfFolder | None = None
 
 
 @dataclass(frozen=True)
@@ -63,14 +70,14 @@ def _matches(parsed: ParsedBibtex, tools: Tools, summary: BibSummary) -> list[Ma
     """The matched entries; of two that are one paper, the first."""
     tools.progress(f"matching {len(parsed.entries)} entries with OpenAlex")
     matches: list[Match] = []
-    holders: dict[tuple[str, str], str] = {}
+    holders: dict[tuple[str, Identifier], str] = {}
     for fields in parsed.entries:
         entry = bib_entry(fields)
-        found = match_entry(entry, tools.client)
+        found = match_with_pdf(entry, tools.client, tools.folder, summary.notes)
         if found is None:
             summary.left_out.append((entry.citekey, NO_MATCH))
             continue
-        identifiers = match_identifiers(found)
+        identifiers = {(entry.title_key, i) for i in match_identifiers(found)}
         holder = next((holders[i] for i in sorted(identifiers) if i in holders), None)
         if holder is not None:
             summary.skipped.append((entry.citekey, f"same paper as {holder}"))
@@ -103,10 +110,12 @@ def _place(matches: list[Match], papers: Papers, summary: BibSummary) -> list[_P
 
 
 def _is_here(one: _Placed, papers: Papers) -> bool:
-    """Whether the PDF of this very paper was downloaded before and is unchanged."""
+    """Whether an earlier run put the PDF of this very paper here and it is unchanged."""
     record = papers.pdfs.get(one.placement.citekey)
     if record is None or not record.holds(one.dest):
         return False
+    if one.match.local is not None:
+        return record.sha256 == one.match.local.sha256
     return one.placement.known or record.identifier in match_identifiers(one.match)
 
 
@@ -129,8 +138,8 @@ def _with_sources(
 def _download(
     placed: list[_Placed], papers: Papers, tools: Tools, summary: BibSummary
 ) -> list[_Placed]:
-    """Download what is not here yet; those that fail are left out."""
-    wanted = [one.source for one in placed if one.source != KEPT]
+    """Copy or download what is not here yet; those that fail are left out."""
+    wanted = [one.source for one in placed if one.source not in (KEPT, LOCAL)]
     if wanted:
         openalex = wanted.count("openalex")
         tools.progress(download_estimate(openalex, len(wanted) - openalex, REQUEST_INTERVAL))
@@ -139,15 +148,16 @@ def _download(
     for one in placed:
         source = one.source
         if source != KEPT:
-            number += 1
-            tools.progress(f"[{number}/{len(wanted)}] {printable(one.key)}")
+            if source != LOCAL:
+                number += 1
+                tools.progress(f"[{number}/{len(wanted)}] {printable(one.key)}")
             try:
                 record = tools.finder.fetch(one.match, one.dest)
             except NoPdf as reason:
                 summary.left_out.append((one.key, str(reason)))
                 continue
             papers.record_pdf(one.placement.citekey, record)
-            source = record.identifier[0]
+            source = record.source.partition(":")[0]
         done.append(_Placed(one.match, one.placement, one.dest, source))
     return done
 
@@ -167,6 +177,10 @@ def _citekey_notes(one: _Placed, summary: BibSummary) -> None:
 def _entry_notes(one: _Placed, summary: BibSummary) -> None:
     """Note what the user should check about the paper and its PDF."""
     fields, work = one.match.entry.fields, one.match.work
+    if one.match.unknown:
+        summary.notes.append(f"{one.key}: not in OpenAlex; only your own fields are used")
+    if one.source == LOCAL and one.match.local is not None:
+        summary.notes.append(f"{one.key}: check that {one.match.local.path.name} is this paper")
     if work.retracted:
         summary.notes.append(f"{one.key}: retracted, according to OpenAlex")
     if one.match.arxiv_from_bib:

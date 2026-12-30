@@ -7,10 +7,12 @@ often names the book series where a bibliography names the conference.
 from dataclasses import dataclass, replace
 
 from chitragupta_importer.byline import same_authors
-from chitragupta_importer.latex import title_key
+from chitragupta_importer.latex import clean, decode, title_key
 from chitragupta_importer.network.client import OpenAlexClient
-from chitragupta_importer.network.works import Work
+from chitragupta_importer.network.works import Work, work_from_json
+from chitragupta_importer.sources.bib.download import DownloadFailed
 from chitragupta_importer.sources.bib.entries import BibEntry
+from chitragupta_importer.sources.bib.local_pdf import LocalPdf, PdfFolder
 
 NO_MATCH = "no match"
 _MAX_YEARS_APART = 2
@@ -22,12 +24,19 @@ class Match:
     """An entry's work, and the arXiv ID to use, taken from the entry if OpenAlex has none.
 
     `other_versions` says that OpenAlex lists another published version of the paper.
+    `local` is the user's own PDF. The work of an `unknown` entry has no ID.
     """
 
     entry: BibEntry
     work: Work
     arxiv: str
     other_versions: bool = False
+    local: LocalPdf | None = None
+
+    @property
+    def unknown(self) -> bool:
+        """Whether OpenAlex does not have the paper."""
+        return not self.work.id
 
     @property
     def arxiv_from_bib(self) -> bool:
@@ -87,3 +96,39 @@ def match_entry(entry: BibEntry, client: OpenAlexClient) -> Match | None:
     if work is not None:
         return Match(entry, work, work.arxiv or entry.arxiv)
     return _by_title(entry, client)
+
+
+def _unknown_paper(entry: BibEntry) -> Match:
+    """A match for an entry OpenAlex does not have: what is known comes from the entry.
+
+    The year and the journal are those of BibLaTeX's `date` and `journaltitle`,
+    which are not copied under these names.
+    """
+    journal = decode(clean(entry.fields.get("journaltitle", "")))
+    work = replace(work_from_json({"id": ""}), year=entry.year, venue=journal)
+    return Match(entry, work, entry.arxiv)
+
+
+def _local_pdf(entry: BibEntry, folder: PdfFolder | None, notes: list[str]) -> LocalPdf | None:
+    """The user's own PDF of the entry; one that cannot be used is noted."""
+    if folder is None:
+        return None
+    try:
+        return folder.find(entry.fields)
+    except DownloadFailed as reason:
+        notes.append(f"{entry.citekey}: your PDF is not used: {reason}")
+        return None
+
+
+def match_with_pdf(
+    entry: BibEntry, client: OpenAlexClient, folder: PdfFolder | None, notes: list[str]
+) -> Match | None:
+    """The entry's match with the user's own PDF, if `folder` has it.
+
+    An entry with such a PDF and a title needs no match at OpenAlex.
+    """
+    local = _local_pdf(entry, folder, notes)
+    found = match_entry(entry, client)
+    if found is None and local is not None and entry.title_key:
+        found = _unknown_paper(entry)
+    return found and replace(found, local=local)

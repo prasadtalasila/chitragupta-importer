@@ -11,6 +11,7 @@ from chitragupta_importer.network.works import BIB_SELECT, work_from_json
 from chitragupta_importer.sources.bib.arxiv import ArxivPdfs
 from chitragupta_importer.sources.bib.entries import bib_entry
 from chitragupta_importer.sources.bib.finder import PdfFinder
+from chitragupta_importer.sources.bib.local_pdf import PdfFolder
 from chitragupta_importer.sources.bib.match import Match
 from chitragupta_importer.sources.bib.openalex_pdf import OpenAlexPdfs
 from chitragupta_importer.sources.bib.run import Tools, import_bib
@@ -86,6 +87,7 @@ class World:
     progress: list = field(default_factory=list)
     opener: Any = None
     client: Any = None
+    pdf_dir: Any = None
 
     @property
     def out(self):
@@ -100,7 +102,8 @@ class World:
         )
         loader, self.opener = downloader(self.files, clock)
         finder = PdfFinder(OpenAlexPdfs(loader, "KEY"), ArxivPdfs(loader))
-        return Tools(self.client, finder, self.progress.append)
+        folder = PdfFolder(self.pdf_dir, self.out) if self.pdf_dir else None
+        return Tools(self.client, finder, self.progress.append, folder)
 
     def run(self, *entries, dry_run=False):
         """Import the entries, given as BibTeX text."""

@@ -18,12 +18,11 @@ from pathlib import Path
 from types import MappingProxyType
 
 from chitragupta_importer import normalise
-from chitragupta_importer.bibfile import parse_bibtex
+from chitragupta_importer.bibfile import file_parts, parse_bibtex
 from chitragupta_importer.citekeys import citekey_problem, export_stem
 from chitragupta_importer.model import Item, Library
 from chitragupta_importer.pdfs import LeftOutReason, main_pdf
 
-_ESCAPE = re.compile(r"\\(.)")
 _CLASH_SUFFIX = re.compile(r"-[0-9]+$")
 
 
@@ -63,16 +62,10 @@ class _Match:
     pdfs: frozenset[str]
 
 
-def _split_unescaped(text: str, separator: str) -> list[str]:
-    """Split on `separator` not preceded by a backslash; escapes are kept."""
-    return re.split(rf"(?<!\\){re.escape(separator)}", text)
-
-
 def _entry_pdf_hashes(entry: dict[str, str], directory: Path) -> set[str]:
     """Hash the PDFs of the entry's `file` field (`desc:path:mime;...`) found on disk."""
     hashes = set()
-    for part in _split_unescaped(entry.get("file", ""), ";"):
-        pieces = [_ESCAPE.sub(r"\1", p) for p in _split_unescaped(part, ":")]
+    for pieces in file_parts(entry.get("file", "")):
         if len(pieces) == 3 and "pdf" in pieces[2]:
             path = directory / pieces[1]
             if path.is_file():

@@ -67,6 +67,11 @@ _Avoid_: master, canonical item
 A `.bib` file a person gives the `bib` command to import; it is only read.
 _Avoid_: input bibliography, bibliography (for this file)
 
+**PDF folder**:
+The one folder of a person's own PDFs, given with `--pdf-dir`, in which an
+entry's `file` field may name a file; it is only read.
+_Avoid_: PDF library, attachments folder
+
 ## Import
 
 **Import run**:
@@ -143,8 +148,8 @@ ID, in `citekeys.lock`.
 _Avoid_: index, registry, mapping
 
 **PDF lock**:
-The record of every PDF the `bib` command downloaded, by citekey, with its
-source and SHA-256, in `pdfs.lock`.
+The record of every PDF the `bib` command downloaded, or copied from the PDF
+folder, by citekey, with its source and SHA-256, in `pdfs.lock`.
 _Avoid_: download log, index
 
 **Merge lock**:

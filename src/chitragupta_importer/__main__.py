@@ -51,6 +51,9 @@ Import a BibTeX file, with PDFs from OpenAlex and arXiv
   chitragupta-importer bib --bib refs.bib --out papers --dry-run
   chitragupta-importer bib --bib refs.bib --out papers
 
+The same, using your own PDFs first:
+  chitragupta-importer bib --bib refs.bib --pdf-dir pdfs --out papers
+
 Build the citation network from the imported bibliography
 (OPENALEX_API_KEY must be set):
   chitragupta-importer network --out papers"""
@@ -116,13 +119,19 @@ def zotero(
 
 
 @main.command("bib", epilog=EXAMPLES)
-@click.option_panel("Locations", options=["--bib", "--out"])
+@click.option_panel("Locations", options=["--bib", "--pdf-dir", "--out"])
 @click.option_panel("Behaviour", options=["--dry-run"])
 @click.option(
     "--bib",
     required=True,
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
     help="BibTeX file to import; only read.",
+)
+@click.option(
+    "--pdf-dir",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    help="Folder of your own PDFs; only read. An entry's file field gives the name of a PDF"
+    " directly inside it, without a path. Without this option the field is ignored.",
 )
 @click.option(
     "--out",
@@ -135,19 +144,18 @@ def zotero(
     is_flag=True,
     help="Look the entries up and print the summary, but download and write nothing.",
 )
-def bib(bib: Path, out: Path, dry_run: bool) -> None:
-    """Import a BibTeX file, with PDFs from OpenAlex and arXiv.
+def bib(bib: Path, pdf_dir: Path | None, out: Path, dry_run: bool) -> None:
+    """Import a BibTeX file, with your own PDFs or those of OpenAlex and arXiv.
 
-    Adds to the papers directory the entries that OpenAlex knows and whose
-    PDF OpenAlex or arXiv holds; lists the others with the reason. Never
-    removes an entry, and leaves papers imported from Zotero alone. Needs
-    OPENALEX_API_KEY in the environment; a PDF from OpenAlex costs $0.01 of
-    the free $1 a day. Downloads are 10 seconds apart.
+    Adds to the papers directory the entries with a PDF in --pdf-dir, and
+    those that OpenAlex knows and whose PDF OpenAlex or arXiv holds; lists the
+    others with the reason. Never removes an entry, and leaves papers imported
+    from Zotero alone. Needs OPENALEX_API_KEY in the environment; a PDF from
+    OpenAlex costs $0.01 of the free $1 a day. Downloads are 10 seconds apart.
     """
     try:
-        summary = import_bib(
-            bib, out, make_tools(out, click.echo, dry_run=dry_run), dry_run=dry_run
-        )
+        tools = make_tools(out, click.echo, dry_run=dry_run, pdf_dir=pdf_dir)
+        summary = import_bib(bib, out, tools, dry_run=dry_run)
     except BIB_REFUSALS as error:
         print_error(str(error), Console(stderr=True))
         raise SystemExit(1) from error

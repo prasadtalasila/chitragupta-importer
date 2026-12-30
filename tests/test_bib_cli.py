@@ -100,3 +100,20 @@ def test_summary_lists_every_entry_to_check_without_control_characters():
     ):
         assert f"\n{line}\n" in text
     assert "\x1b" not in text and "which version" not in text
+
+
+def test_own_pdf_folder(run, tmp_path):
+    folder = tmp_path / "pdfs"
+    folder.mkdir()
+    (folder / "ship.pdf").write_bytes(b"%PDF-1.4 mine")
+    (tmp_path / "refs.bib").write_text(bibtex(doi="10.1000/w1", file="ship.pdf"), encoding="utf-8")
+    result, _ = run("--pdf-dir", str(folder))
+    assert result.exit_code == 0, result.output
+    assert "your own PDF" in result.output and "check that ship.pdf" in result.output
+
+
+def test_pdf_folder_overlapping_out_is_refused(run, tmp_path):
+    result, _ = run("--pdf-dir", str(tmp_path))
+    assert result.exit_code == 1
+    assert "overlaps" in result.output
+    assert not (tmp_path / "papers").exists()
