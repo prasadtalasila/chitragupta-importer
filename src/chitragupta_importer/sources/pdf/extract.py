@@ -1,15 +1,17 @@
 """Reading every PDF of a folder, in separate processes: one bad file stops no other."""
 
+import os
 from collections.abc import Callable
-from concurrent.futures import Future, ProcessPoolExecutor
-from concurrent.futures.process import BrokenProcessPool
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
+from queue import SimpleQueue
 
 from chitragupta_importer.sources.bib.download import DownloadFailed
 from chitragupta_importer.sources.bib.local_pdf import read_pdf
+from chitragupta_importer.sources.pdf.worker import Worker
 
-_CRASHED = "the PDF reader stopped on this file"
+DEFAULT_TIMEOUT = 15
 
 
 @dataclass(frozen=True)
@@ -40,31 +42,36 @@ def read_one(path: Path) -> Result:
     return Found(found.fields, found.title_source, sha256)
 
 
-def _result(future: Future) -> Result:
-    error = future.exception()
-    if isinstance(error, BrokenProcessPool):
-        return _CRASHED
-    return future.result() if error is None else f"cannot be read ({error})"
+def _read_all(paths: list[Path], reader: Reader, timeout: float) -> list[Result]:
+    """Read the PDFs side by side, a process per CPU."""
+    count = max(1, min(os.cpu_count() or 1, len(paths)))
+    workers = [Worker(reader) for _ in range(count)]
+    idle = SimpleQueue()
+    for worker in workers:
+        idle.put(worker)
+
+    def read(path: Path) -> Result:
+        worker = idle.get()
+        try:
+            return worker.read(path, timeout)
+        finally:
+            idle.put(worker)
+
+    try:
+        with ThreadPoolExecutor(count) as threads:
+            return list(threads.map(read, paths))
+    finally:
+        for worker in workers:
+            worker.close()
 
 
-def _alone(reader: Reader, path: Path) -> Result:
-    """Read one PDF in a process of its own, to tell which one stops it."""
-    with ProcessPoolExecutor(1) as pool:
-        return _result(pool.submit(reader, path))
-
-
-def read_folder(folder: Path, reader: Reader = read_one) -> list[tuple[Path, Result]]:
+def read_folder(
+    folder: Path, reader: Reader = read_one, timeout: float = DEFAULT_TIMEOUT
+) -> list[tuple[Path, Result]]:
     """Each visible `.pdf` directly in `folder`, by name, with its fields or a reason."""
     paths = sorted(
         path
         for path in folder.iterdir()
         if path.suffix.lower() == ".pdf" and not path.name.startswith(".") and not path.is_dir()
     )
-    with ProcessPoolExecutor() as pool:
-        futures = [pool.submit(reader, path) for path in paths]
-    results = [_result(future) for future in futures]
-    # A crash fails every file still waiting, so those are read again one by one.
-    return [
-        (path, _alone(reader, path) if result == _CRASHED else result)
-        for path, result in zip(paths, results, strict=True)
-    ]
+    return list(zip(paths, _read_all(paths, reader, timeout), strict=True))

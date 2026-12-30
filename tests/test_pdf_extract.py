@@ -1,11 +1,15 @@
 """Reading every PDF of a folder, one process each."""
 
 import os
+import time
+from multiprocessing import Pipe
+from threading import Thread
 
 from pdf_fixture import write_pdf
 
 from chitragupta_importer.sources.pdf import extract
 from chitragupta_importer.sources.pdf.extract import read_folder, read_one
+from chitragupta_importer.sources.pdf.worker import serve
 
 
 def _crash_on_b(path):
@@ -66,3 +70,50 @@ def test_one_pdf_gives_its_fields_hash_or_reason(tmp_path):
 
     assert (good.fields["title"], good.title_source, len(good.sha256)) == ("Alpha", "metadata", 64)
     assert read_one(tmp_path / "bad.pdf") == "not a PDF"
+
+
+def _hang_on_b(path):
+    if path.name == "b.pdf":
+        time.sleep(60)
+    return read_one(path)
+
+
+def test_a_pdf_that_takes_too_long_is_left_out_and_the_others_are_read(tmp_path, monkeypatch):
+    monkeypatch.setattr(extract.os, "cpu_count", lambda: 1)  # one worker: it must be replaced
+    for name in ("a.pdf", "b.pdf", "c.pdf"):
+        write_pdf(tmp_path / name, title=name[0] * 5)
+
+    results = {path.name: found for path, found in read_folder(tmp_path, _hang_on_b, timeout=1)}
+
+    assert results["b.pdf"] == "took longer than 1 s to read"
+    assert [results[n].fields["title"] for n in ("a.pdf", "c.pdf")] == ["aaaaa", "ccccc"]
+
+
+def test_the_time_limit_is_15_seconds_unless_set():
+    assert extract.DEFAULT_TIMEOUT == 15
+
+
+def test_a_worker_answers_each_path_until_its_pipe_closes(tmp_path):
+    ours, theirs = Pipe()
+    ours.send(write_pdf(tmp_path / "a.pdf", title="Alpha"))
+    ours.send(tmp_path / "missing.pdf")
+    thread = Thread(target=serve, args=(theirs, read_one))
+    thread.start()
+
+    assert ours.recv() is None  # ready
+    assert ours.recv().fields["title"] == "Alpha"
+    assert ours.recv().startswith("cannot be read")
+    ours.close()
+    thread.join()
+
+
+def test_a_worker_turns_an_error_into_the_reason(tmp_path):
+    ours, theirs = Pipe()
+    ours.send(tmp_path / "a.pdf")
+    thread = Thread(target=serve, args=(theirs, _fail))
+    thread.start()
+    ours.recv()
+
+    assert ours.recv() == "cannot be read (boom)"
+    ours.close()
+    thread.join()

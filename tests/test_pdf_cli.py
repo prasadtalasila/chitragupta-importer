@@ -6,6 +6,8 @@ from click.testing import CliRunner
 from pdf_fixture import write_pdf
 
 from chitragupta_importer.__main__ import main
+from chitragupta_importer.sources.pdf import cli
+from chitragupta_importer.sources.pdf.report import PdfSummary
 
 
 def _run(tmp_path, *extra):
@@ -50,3 +52,21 @@ def test_a_refusal_exits_one(tmp_path):
     result = CliRunner().invoke(main, args)
 
     assert result.exit_code == 1 and "overlaps" in result.output
+
+
+def test_the_time_limit_can_be_set(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(
+        cli, "import_pdfs", lambda *_, **kwargs: seen.append(kwargs) or PdfSummary()
+    )
+
+    _run(tmp_path)
+    _run(tmp_path, "--timeout", "90")
+
+    assert [kwargs["timeout"] for kwargs in seen] == [15, 90]
+
+
+def test_a_time_limit_of_nothing_is_refused(tmp_path):
+    result = _run(tmp_path, "--timeout", "0")
+
+    assert result.exit_code == 2 and "--timeout" in result.output

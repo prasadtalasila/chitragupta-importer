@@ -159,8 +159,8 @@ def test_a_pdf_that_goes_away_before_it_is_copied_is_left_out(dirs, monkeypatch)
 
     real = run.read_folder
 
-    def read_then_delete(folder):
-        results = real(folder)
+    def read_then_delete(folder, **kwargs):
+        results = real(folder, **kwargs)
         (folder / "a.pdf").write_bytes(b"changed")
         return results
 
