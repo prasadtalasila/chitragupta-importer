@@ -179,7 +179,9 @@ an import (this also fixes the bibliography); or pin the right OpenAlex ID in
    `referenced_works`, how many corpus papers cite it.
 4. **Citing outside papers:** for each corpus work, fetch up to
    `--max-citing-per-paper` works that cite it, most cited first (the
-   owner's choice), one list request per corpus paper. Then fetch the
+   owner's choice), one list request per corpus paper. When that list is
+   full, fetch as many again, newest first (added in 0.7.0), so that a recent
+   survey is seen before it is widely cited. Then fetch the
    candidates' `referenced_works`, up to 100 IDs per list request
    (`filter=ids.openalex:W…|W…`, `select=id,referenced_works`), and count how
    many corpus papers each cites, so the count is exact, not limited to the
@@ -206,9 +208,12 @@ an import (this also fixes the bibliography); or pin the right OpenAlex ID in
 A paper that both cites and is cited by corpus papers is one node, counted
 under both rankings.
 
-Known limit from the "most cited first" choice: a new, rarely cited paper
-that cites many corpus papers can fall outside every per-paper list and so
-never be seen.
+Known limit: a paper that is neither among the most cited nor among the newest
+works citing any corpus paper is never seen. For a corpus paper cited thousands
+of times, the newest list covers only days or weeks, and mostly holds works
+with a future publication date (forthcoming journal issues). They are kept:
+they are real citing works, and a filter on today's date would change the
+request, and so miss the cache, every day.
 
 ### Bounds
 
@@ -216,7 +221,7 @@ never be seen.
 | :--- | :--- | :--- |
 | `--max-cited` | 50 | Outside papers kept that corpus papers cite |
 | `--max-citing` | 50 | Outside papers kept that cite corpus papers |
-| `--max-citing-per-paper` | 50 | Citing works fetched per corpus paper |
+| `--max-citing-per-paper` | 50 | Citing works fetched per corpus paper, by citations and again by date |
 | `--min-links` | 3 | Corpus papers an outside paper must link to |
 
 Corpus nodes are never dropped.
@@ -256,13 +261,13 @@ identifier fetches first, paid search last. For a corpus of about 600 papers:
 | Requests | Count | Cost |
 | :--- | :--- | :--- |
 | Single-work fetches (matching, corpus records) | ~600 | free |
-| Citing lists, one per corpus paper | ~600 | ~$0.06 |
-| Candidates' references and kept papers' metadata, 100 per request | ~300 | ~$0.03 |
+| Citing lists, one or two per corpus paper | ~600 to 1,200 | ~$0.06 to $0.12 |
+| Candidates' references and kept papers' metadata, 100 per request | ~300 to 600 | ~$0.03 to $0.06 |
 | Searches, papers with no DOI or arXiv ID | measured | $0.001 each |
 
-A cold build costs about $0.10 plus searches, well inside the budget; the
+A cold build costs about $0.10 to $0.20 plus searches, inside the budget; the
 cache makes a rebuild within 30 days almost free. At one request per second a
-cold build takes about 25 minutes. Every list request asks for 100 results per
+cold build takes about 25 to 40 minutes. Every list request asks for 100 results per
 page where the query allows it.
 
 ### OpenAlex access (ADR-0011)
@@ -323,8 +328,8 @@ builds the network with a new, empty cache in a temporary directory. It reads
 `OPENALEX_API_KEY` from the environment like the command. It prints aggregate
 numbers only: requests, budget used, run time, outside nodes, edges and file
 size. Not run in CI, output never committed. At one request per second, the
-three cold runs together take one to two hours, and about $0.6 of the daily
-budget; run it on a day without another cold build. The defaults stay at 50
+three cold runs together take two to three hours, and up to about $1, the whole
+daily budget; run it on a day without another cold build. The defaults stay at 50
 whatever the benchmark shows; the numbers inform the owner.
 
 To let the script use another cache directory, the library function takes

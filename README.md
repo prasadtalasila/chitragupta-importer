@@ -191,7 +191,8 @@ chitragupta-importer network --out papers
 │ --max-citing            INTEGER RANGE [x>=1]  Most papers citing the library │
 │                                               to keep. [default: 50]         │
 │ --max-citing-per-paper  INTEGER RANGE [x>=1]  Most citing papers to fetch    │
-│                                               for each library paper.        │
+│                                               for each library paper, by     │
+│                                               citations and again by date.   │
 │                                               [default: 50]                  │
 │ --min-links             INTEGER RANGE [x>=1]  Fewest links to the library an │
 │                                               outside paper needs to be      │
@@ -211,18 +212,21 @@ chitragupta-importer network --out papers
 ```
 
 The network holds the library's papers, the outside papers they cite and the
-outside papers that cite them. Four bounds keep it small:
+outside papers that cite them. For each library paper the importer fetches
+its most cited citing papers and, if there are more than those, its newest
+ones, so that a recent survey can appear before it is widely cited. Four
+bounds keep the network small:
 
 | Option | Default | Bounds |
 | :--- | :--- | :--- |
 | `--max-cited` | 50 | outside papers cited by the library |
 | `--max-citing` | 50 | outside papers citing the library |
-| `--max-citing-per-paper` | 50 | citing papers fetched per library paper |
+| `--max-citing-per-paper` | 50 | citing papers fetched per library paper, by citations and again by date |
 | `--min-links` | 3 | links to the library an outside paper needs |
 
 OpenAlex prices requests by kind: looking up one work is free, a list costs
-$0.10 per 1,000 requests and a search $1 per 1,000. A cold build costs about
-$0.10 plus its searches; the daily budget is $1. The summary prints the
+$0.10 per 1,000 requests and a search $1 per 1,000. For 600 papers, a cold build
+costs about $0.10 to $0.20 plus its searches; the daily budget is $1. The summary prints the
 requests made and the estimated cost. The importer makes at most one request
 per second (`--request-interval`, never below 1), and a rerun answers from
 the cache: single works and ID batches stay fresh for 180 days, citing lists

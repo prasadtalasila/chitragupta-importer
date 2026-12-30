@@ -137,7 +137,7 @@ def zotero(
     default=50,
     show_default=True,
     type=click.IntRange(min=1),
-    help="Most citing papers to fetch for each library paper.",
+    help="Most citing papers to fetch for each library paper, by citations and again by date.",
 )
 @click.option(
     "--min-links",

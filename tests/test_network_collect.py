@@ -81,3 +81,24 @@ def test_requests_in_sorted_order(tmp_path):
     assert "cites:Wa" in calls[1]
     assert "cites:Wb" in calls[2]
     assert "ids.openalex:W7|W8|W9" in calls[3]
+
+
+def test_newest_citing_added_when_most_cited_list_is_full(tmp_path):
+    client = make_client(
+        tmp_path,
+        responses={
+            "cites:Wa&sort=cited_by_count": id_list("W5", "W6"),
+            "cites:Wa&sort=publication_date": id_list("W6", "W7"),
+            "ids.openalex:W5|W6|W7&": results("W5", "W6", "W7"),
+        },
+    )
+    _, citing = collect(corpus(a=[]), client, Bounds(max_citing_per_paper=2))
+    assert list(citing) == ["W5", "W6", "W7"]
+
+
+def test_newest_citing_not_asked_for_when_every_citing_work_is_known(tmp_path):
+    client = make_client(
+        tmp_path, responses={"cites:Wa": id_list("W5"), "ids.openalex:": results("W5")}
+    )
+    collect(corpus(a=[]), client, Bounds(max_citing_per_paper=2))
+    assert [c for c in client.transport.calls if "publication_date" in c] == []

@@ -26,11 +26,15 @@ def _cited_ids(matches: MatchResult, min_links: int) -> set[str]:
 
 
 def _citing_ids(matches: MatchResult, client: OpenAlexClient, per_paper: int) -> set[str]:
-    """Outside IDs citing any matched work."""
+    """Outside IDs citing any matched work: each one's most cited and newest."""
     corpus = {work.id for work in matches.works.values()}
     found: set[str] = set()
     for citekey in sorted(matches.works):
-        found.update(client.citing(matches.works[citekey].id, per_paper))
+        work_id = matches.works[citekey].id
+        most_cited = client.citing(work_id, per_paper)
+        found.update(most_cited)
+        if len(most_cited) == per_paper:  # a shorter list already holds every citing work
+            found.update(client.citing(work_id, per_paper, newest=True))
     return found - corpus
 
 

@@ -13,8 +13,8 @@ and prints one line of aggregate numbers:
 
 Prints aggregate counts, and on a refusal the refusal message; never the
 key. A cold build makes thousands of requests at one per second, so the
-three builds take one to two hours, and about $0.6 of the daily budget; run
-it on a day without another cold build.
+three builds take two to three hours, and up to about $1, the whole daily
+budget; run it on a day without another cold build.
 
 Not run in CI: the Zotero data is private. Its output is never committed.
 """
