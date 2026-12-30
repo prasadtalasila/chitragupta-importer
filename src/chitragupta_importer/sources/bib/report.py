@@ -16,7 +16,8 @@ from chitragupta_importer.sources.bib.openalex_pdf import PRICE
 class BibSummary:  # pylint: disable=too-many-instance-attributes
     """The outcome of a run, filled in as it goes; citekeys are the input's.
 
-    `sources` pairs each included entry with `openalex`, `arxiv` or `kept`;
+    `sources` pairs each included entry with `local`, `openalex`, `arxiv` or
+    `kept`;
     `left_out` and `skipped` pair an entry with the reason; `notes` are lines to
     check; `unwritten_renames` are those a draft needs by hand.
     """
@@ -56,6 +57,7 @@ def _table(summary: BibSummary) -> Table:
     table.add_column("count", justify="right")
     rows = {
         "included": len(summary.sources),
+        "your own PDF": summary.count("local"),
         "PDF from OpenAlex": summary.count("openalex"),
         "PDF from arXiv": summary.count("arxiv"),
         "PDF already here": summary.count("kept"),

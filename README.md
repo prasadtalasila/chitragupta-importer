@@ -148,7 +148,7 @@ papers/
 ├── renames.lock          old citekey -> successor; written once there is a rename
 ├── merges.lock           items a bootstrap merged by URL alone, one group per line;
 │                         written once there is one
-├── pdfs.lock             citekey -> source and SHA-256 of each PDF `bib` downloaded
+├── pdfs.lock             citekey -> source and SHA-256 of each PDF `bib` added
 └── files/
     └── <citekey>.pdf     the item's main PDF
 ```
@@ -162,11 +162,13 @@ The design is in
 
 ## BibTeX file
 
-`chitragupta-importer bib` imports a `.bib` file. It looks each entry up in
+`chitragupta-importer bib` imports a `.bib` file, with your own PDFs if you
+have them (see "Your own PDFs" below). It looks each entry up in
 [OpenAlex](https://openalex.org) and downloads its PDF from OpenAlex's own
 copies, else from arXiv. No other site is contacted. An entry that OpenAlex
 does not know, or whose PDF neither has, is left out and listed with the
-reason; in a trial on 33 computer science entries, 16 had a PDF.
+reason, unless you give its PDF yourself. In a trial on 33 computer science
+entries, 16 had a PDF at one of the two.
 
 It needs a free OpenAlex API key in `OPENALEX_API_KEY` (see "Citation
 network" below). Check first, then import:
@@ -181,17 +183,21 @@ chitragupta-importer bib --bib refs.bib --out papers
 ```text
  Usage: chitragupta-importer bib [OPTIONS]
 
- Import a BibTeX file, with PDFs from OpenAlex and arXiv.
- Adds to the papers directory the entries that OpenAlex knows and whose PDF
- OpenAlex or arXiv holds; lists the others with the reason. Never removes an
- entry, and leaves papers imported from Zotero alone. Needs OPENALEX_API_KEY in
- the environment; a PDF from OpenAlex costs $0.01 of the free $1 a day.
- Downloads are 10 seconds apart.
+ Import a BibTeX file, with your own PDFs or those of OpenAlex and arXiv.
+ Adds to the papers directory the entries with a PDF in --pdf-dir, and those
+ that OpenAlex knows and whose PDF OpenAlex or arXiv holds; lists the others
+ with the reason. Never removes an entry, and leaves papers imported from
+ Zotero alone. Needs OPENALEX_API_KEY in the environment; a PDF from OpenAlex
+ costs $0.01 of the free $1 a day. Downloads are 10 seconds apart.
 
 ╭─ Locations ──────────────────────────────────────────────────────────────────╮
-│ *  --bib  FILE       BibTeX file to import; only read. [required]            │
-│ *  --out  DIRECTORY  Papers directory to update; created if missing. Nothing │
-│                      is written outside it. [required]                       │
+│ *  --bib      FILE       BibTeX file to import; only read. [required]        │
+│    --pdf-dir  DIRECTORY  Folder of your own PDFs; only read. An entry's file │
+│                          field gives the name of a PDF directly inside it,   │
+│                          without a path. Without this option the field is    │
+│                          ignored.                                            │
+│ *  --out      DIRECTORY  Papers directory to update; created if missing.     │
+│                          Nothing is written outside it. [required]           │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Behaviour ──────────────────────────────────────────────────────────────────╮
 │ --dry-run  Look the entries up and print the summary, but download and write │
@@ -212,7 +218,36 @@ later: PDFs already in `papers/` are not downloaded again.
 adds `doi`, `oa_url` and `pdf_url`. Only usual BibTeX fields are copied. A
 field that is too long is dropped, and one with a LaTeX command other than
 accents and simple formatting is written as plain text; the summary lists both.
-A `file` field is ignored.
+A `file` field is used only with `--pdf-dir`, and never copied.
+
+**Your own PDFs:** put them in one folder and name each in its entry's `file`
+field:
+
+```bibtex
+@phdthesis{smith2020, title = {Tides}, ..., file = {smith-tides.pdf}}
+```
+
+```bash
+chitragupta-importer bib --bib refs.bib --pdf-dir pdfs --out papers
+```
+
+Your PDF is used before OpenAlex or arXiv, and the entry is kept even when
+OpenAlex does not know the paper. `OPENALEX_API_KEY` is still needed.
+A `.bib` file from someone else could name any file on your computer, so the
+field may hold only the name of a file directly inside the folder:
+
+- `smith.pdf`, `:smith.pdf:PDF` and `Full Text:smith.pdf:application/pdf` work.
+  Of several files, the first `.pdf` is used.
+- A path (`sub/smith.pdf`, `/home/me/smith.pdf`), a symbolic link, a hidden file
+  and a name with any of ``/ \ : $ % ~ * ? [ ] { } ` ! < > | "`` are refused.
+  Nothing is expanded. Zotero exports paths such as `files/12/smith.pdf`: move
+  the PDFs into one folder and shorten the fields, or use the `zotero` command.
+- The file must be a PDF of at most 100 MiB.
+- The folder and `--out` may not contain each other.
+
+A PDF that is refused is listed with the reason, and OpenAlex and arXiv are
+tried instead. Use a folder that holds only papers: a `.bib` file can still
+name the wrong PDF in it, so the summary lists each one to check.
 
 **Versions:** when OpenAlex lists a paper more than once, such as a conference
 paper and its journal article, the version with a PDF is used; if several

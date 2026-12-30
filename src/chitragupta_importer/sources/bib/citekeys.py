@@ -38,7 +38,20 @@ class Placement:
 def match_identifiers(match: Match) -> set[Identifier]:
     """Every identifier of the matched paper."""
     dois = {match.work.doi, match.entry.doi}
-    return link_identifiers(dois, match.arxiv) | {("openalex", match.work.id)}
+    found = link_identifiers(dois, match.arxiv)
+    if not match.unknown:
+        found.add(("openalex", match.work.id))
+    if match.local is not None:
+        found.add(("pdf", match.local.sha256))
+    return found
+
+
+def _new_pdf(match: Match, entry: ExistingEntry) -> bool:
+    """Whether only the user's PDF of the entry has changed, given that both have one citekey."""
+    dois = [
+        {i for i in ids if i[0] == "doi"} for ids in (match_identifiers(match), entry.identifiers)
+    ]
+    return match.local is not None and entry.byline == match.entry.byline and not all(dois)
 
 
 def _usable(citekey: str) -> bool:
@@ -107,7 +120,7 @@ class Citekeys:
             record = self._pdfs.get(citekey)
             same = record is not None and record.identifier in match_identifiers(match)
         else:
-            same = self._shared(match, entry)
+            same = self._shared(match, entry) or _new_pdf(match, entry)
         return citekey if same else None
 
     def _owner(self, key: str, citekey: str) -> str:

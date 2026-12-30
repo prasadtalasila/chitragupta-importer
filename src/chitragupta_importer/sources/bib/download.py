@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from hashlib import sha256
 from pathlib import Path
-from typing import BinaryIO, Protocol
+from typing import Protocol
 from urllib.parse import urljoin, urlsplit
 
 from chitragupta_importer.network.client import Clock
@@ -52,6 +52,38 @@ class Reply:
 
 
 Opener = Callable[[str, Mapping[str, str]], Reply]
+Keep = Callable[[bytes], object]
+Feed = Callable[[Keep], None]
+
+
+def check_pdf(feed: Feed, keep: Keep) -> str:
+    """Pass each chunk that `feed` gives on to `keep`; return the SHA-256 of the whole.
+
+    DownloadFailed as soon as the chunks turn out not to be a PDF.
+    """
+    digest = sha256()
+    start = b""
+
+    def checked(chunk: bytes) -> None:
+        nonlocal start
+        if len(start) < 5:
+            start = (start + chunk)[:5]
+            if not b"%PDF-".startswith(start):
+                raise DownloadFailed("not a PDF")
+        digest.update(chunk)
+        keep(chunk)
+
+    feed(checked)
+    if len(start) < 5:
+        raise DownloadFailed("not a PDF")
+    return digest.hexdigest()
+
+
+def save_pdf(feed: Feed, dest: Path) -> str:
+    """Write the PDF that `feed` gives to `dest`, all or nothing; return its SHA-256."""
+    digests: list[str] = []
+    replace_via_temp(dest, lambda handle: digests.append(check_pdf(feed, handle.write)))
+    return digests[0]
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -157,28 +189,9 @@ class Downloader:
 
     def save(self, reply: Reply, dest: Path) -> str:
         """Write the reply's PDF to `dest`, all or nothing; return its SHA-256."""
-        digest = sha256()
+        return save_pdf(lambda keep: self._copy(reply, keep, MAX_BYTES), dest)
 
-        def fill(handle: BinaryIO) -> None:
-            start = b""
-
-            def keep(chunk: bytes) -> None:
-                nonlocal start
-                if len(start) < 5:
-                    start = (start + chunk)[:5]
-                    if not b"%PDF-".startswith(start):
-                        raise DownloadFailed("not a PDF")
-                digest.update(chunk)
-                handle.write(chunk)
-
-            self._copy(reply, keep, MAX_BYTES)
-            if len(start) < 5:
-                raise DownloadFailed("not a PDF")
-
-        replace_via_temp(dest, fill)
-        return digest.hexdigest()
-
-    def _copy(self, reply: Reply, keep: Callable[[bytes], object], limit: int) -> None:
+    def _copy(self, reply: Reply, keep: Keep, limit: int) -> None:
         """Pass the body to `keep` in chunks, within the size and time limits, and close it."""
         started = self._clock.monotonic()
         size = 0

@@ -1,5 +1,6 @@
 """Reading BibTeX text into plain entries and comments."""
 
+import re
 from dataclasses import dataclass, field
 
 import bibtexparser
@@ -13,6 +14,8 @@ from bibtexparser.model import (
     ExplicitComment,
     ParsingFailedBlock,
 )
+
+_ESCAPE = re.compile(r"\\(.)")
 
 
 @dataclass(frozen=True)
@@ -59,3 +62,16 @@ def parse_bibtex(text: str) -> ParsedBibtex:
         others=[block.raw for block in rest if not isinstance(block, ParsingFailedBlock)],
         failed=[block.start_line + 1 for block in rest if isinstance(block, ParsingFailedBlock)],
     )
+
+
+def _split_unescaped(text: str, separator: str) -> list[str]:
+    """Split on `separator` not preceded by a backslash; escapes are kept."""
+    return re.split(rf"(?<!\\){re.escape(separator)}", text)
+
+
+def file_parts(value: str) -> list[list[str]]:
+    """The files of a `file` field (`desc:path:mime;...`), each as its unescaped pieces."""
+    return [
+        [_ESCAPE.sub(r"\1", piece) for piece in _split_unescaped(part, ":")]
+        for part in _split_unescaped(value, ";")
+    ]

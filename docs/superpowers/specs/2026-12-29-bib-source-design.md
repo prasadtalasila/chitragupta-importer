@@ -4,13 +4,14 @@
 
 A user who has a `.bib` file and no reference manager library gets a
 `papers/` directory chitragupta reads. OpenAlex identifies each entry and
-supplies the PDF when it holds a copy; arXiv is the fallback. An entry
+supplies the PDF when it holds a copy; arXiv is the fallback. The user's
+own PDFs, when given, come before both (ADR-0015). An entry
 without a PDF is left out, with a reason (ADR-0005).
 
 ## Goals
 
 - A command: `chitragupta-importer bib --bib refs.bib --out papers
-  [--dry-run]`, with `OPENALEX_API_KEY` set.
+  [--pdf-dir pdfs] [--dry-run]`, with `OPENALEX_API_KEY` set.
 - Downloads from two fixed hosts only: OpenAlex's own copies first, then
   arXiv.
 - Citation fields from the user's bibliography, gaps filled from OpenAlex.
@@ -21,7 +22,8 @@ without a PDF is left out, with a reason (ADR-0005).
 
 - Downloads from publishers, ResearchGate, SSRN or other repositories.
   Revisit once this feature is mature.
-- PDFs already on the user's disk: the `file` field is ignored.
+- PDFs of the user's outside the one folder given with `--pdf-dir`.
+- A run without `OPENALEX_API_KEY` when every entry has a local PDF.
 - Both sources in one run.
 - Collections, and fields inherited through `crossref`.
 
@@ -29,6 +31,7 @@ without a PDF is left out, with a reason (ADR-0005).
 
 - Following a URL taken from the bibliography or from OpenAlex.
 - Writing outside `--out`.
+- Reading a file because the bibliography names its path.
 - A guessed match, or an entry left out without a reason.
 
 ## Refusals
@@ -38,6 +41,7 @@ A refused run exits 1 and writes no bibliography or lock other than what
 
 - `OPENALEX_API_KEY` is missing or rejected.
 - `--bib` cannot be read, or resolves inside `--out`.
+- `--pdf-dir` and `--out` are the same or one is inside the other.
 - `citekeys.lock` lists `bib:` IDs and `bibliography.bib` is missing or
   cannot be parsed: rebuilding would drop those entries.
 
@@ -67,6 +71,36 @@ are, with their PDFs, collections and renames.
   citekey to a different paper than the bib entry holding it, the run is
   refused and both are named: a suffix would leave drafts citing the wrong
   paper.
+
+## Local PDFs
+
+With `--pdf-dir`, an entry's `file` field may name a PDF of the user's; without
+it the field is ignored. The bibliography is untrusted, so the field is only a
+name to look for in the folder:
+
+- The value is a bare name or `desc:name:mime`, several separated by `;`. The
+  first name ending in `.pdf` is taken.
+- A name that starts with `.`, or holds an unprintable character or one of
+  ``/ \ : $ % ~ * ? [ ] { } ` ! < > | "``, is refused. That leaves no path, no
+  subdirectory, no URL and nothing a shell would expand; nothing is expanded.
+- The file must be a regular file. It is looked at without following a
+  symlink, opened, and compared with the open file, so one swapped for a
+  symlink in between is refused too.
+- It must start with `%PDF-` and hold at most 100 MiB. The copy checks all of
+  this again.
+
+The local PDF is used before OpenAlex and arXiv, and replaces one downloaded
+earlier. OpenAlex is still asked about the entry, to fill in fields. When it has no
+match, the entry is written from the user's own fields, provided it has a title.
+A PDF that cannot be used is noted with the reason, and the entry goes on as if
+it named none.
+
+The PDF's hash identifies the paper together with its title. When only the PDF
+of an entry changes, its citekey, title, authors and year show that it is the
+same paper, unless the DOIs differ.
+
+A name need not match the citekey: both come from the same file, so requiring it
+would add no safety, and a citekey such as `DBLP:conf/x` cannot be a file name.
 
 ## Matching
 
@@ -113,7 +147,8 @@ trial copies were right.
 
 ## Downloading
 
-Each PDF is tried in this order. The first that passes is used:
+For an entry without a local PDF, each source is tried in this order. The first
+that passes is used:
 
 1. OpenAlex's copy of the matched work, when `has_content.pdf` is true.
 2. arXiv, when the entry has an arXiv ID that passed the title check.
@@ -171,7 +206,7 @@ README says so.
 
 Each PDF is recorded in `papers/pdfs.lock` as soon as it is in place:
 `<citekey><TAB><source><TAB><SHA-256>`, where the source is
-`openalex:W…` or `arxiv:…`. A later run does not download a file whose
+`openalex:W…`, `arxiv:…` or, for a local PDF, `local`. A later run does not download a file whose
 hash still matches its line. A failed run can therefore be resumed, and an
 arXiv copy is not replaced when OpenAlex gains one.
 
@@ -274,6 +309,9 @@ rule has a test that fails without it: a redirect to `evil-arxiv.org`, to
 arXiv requests, URLs and messages; a malformed ID; an oversized and a
 non-PDF body; a `files/` symlink leaving `--out`; hostile `file`, LaTeX and
 `@comment` input.
+
+Local PDFs: every refused kind of name, a symlink, a symlink swapped in, a pipe, a
+non-PDF, an oversized file and a folder overlapping `--out`.
 
 ## Versioning
 
