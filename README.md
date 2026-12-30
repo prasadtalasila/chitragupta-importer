@@ -5,19 +5,18 @@
 Import papers from Zotero, a BibTeX file or a folder of PDFs for
 [chitragupta](https://github.com/prasadtalasila/chitragupta).
 
-chitragupta-importer writes a `papers/` directory with one bibliography and one
-PDF per paper. It keeps each paper's citekey from run to run, finds missing
-details and PDFs through OpenAlex and arXiv, and builds a citation network. It
-never changes your Zotero data, your `.bib` file or your original PDFs, and
-writes nothing outside the directory you give with `--out`.
+Writes a `papers/` directory with one bibliography and one PDF per paper, keeps
+each paper's citekey from run to run, fills in missing details and PDFs from
+OpenAlex and arXiv, and builds a citation network. Your Zotero data, `.bib` file
+and original PDFs are only read.
 
 ## Installation
 
-With [uv](https://docs.astral.sh/uv/) installed (Python 3.12 or later):
+Needs Python 3.12 or later. With [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv tool install chitragupta-importer          # zotero, bib and network
-uv tool install 'chitragupta-importer[pdf]'   # also pdfs
+uv tool install 'chitragupta-importer[pdf]'   # the same, and pdfs
 ```
 
 The `pdf` extra adds [PyMuPDF](https://pymupdf.readthedocs.io), which is under
@@ -25,219 +24,180 @@ the [AGPL-3.0 or a commercial licence](https://pymupdf.readthedocs.io/en/latest/
 unlike this MIT project.
 
 For development, see the
-[developer guide](https://github.com/prasadtalasila/chitragupta-importer/blob/main/DEVELOPER.md).
+[developer guide](https://github.com/prasadtalasila/chitragupta-importer/blob/main/DEVELOPER.md),
+[design documents](https://github.com/prasadtalasila/chitragupta-importer/tree/main/docs/superpowers/specs),
+[decisions](https://github.com/prasadtalasila/chitragupta-importer/tree/main/docs/adr) and
+[glossary](https://github.com/prasadtalasila/chitragupta-importer/blob/main/GLOSSARY.md).
 
 ## Quick Start
 
-See what an import of your Zotero library would do, then run it:
+`bib` and `network` need a free [OpenAlex API key](https://openalex.org/settings/api):
 
 ```bash
-chitragupta-importer zotero --data-dir ~/Zotero --out papers --dry-run
-chitragupta-importer zotero --data-dir ~/Zotero --out papers
+export OPENALEX_API_KEY=your_key
 ```
 
-> [!TIP]
-> Every import command takes `--dry-run`, which prints the summary and writes
-> nothing. Every command takes `--help`.
+Import from one or more sources, then build the network:
+
+```bash
+chitragupta-importer zotero --data-dir ~/Zotero --out papers
+chitragupta-importer bib --bib refs.bib --out papers
+chitragupta-importer pdfs --pdf-dir pdfs --out papers   # needs the pdf extra
+chitragupta-importer network --out papers
+```
+
+> **Try it first:** `zotero`, `bib` and `pdfs` take `--dry-run`, which prints the
+> summary and writes nothing. Every command takes `--help`.
 
 ## Commands
-
-`zotero`, `bib` and `pdfs` can update the same `papers/`, in any order. A run
-that cannot go ahead prints the problem and exits with status 1.
 
 ### zotero - Import your Zotero library
 
 ```bash
-chitragupta-importer zotero --data-dir DIR --out PAPERS
+chitragupta-importer zotero --data-dir DIR --out DIR
     [--bootstrap FILE] [--merge-duplicates] [--dry-run]
 ```
 
-Zotero shows its data directory, which holds `zotero.sqlite` and `storage/`,
-under Settings > Advanced > Files and Folders. Only items with a PDF are
-imported; the summary counts the rest by reason.
+`--data-dir` holds `zotero.sqlite` and `storage/`; Zotero shows it under
+Settings > Advanced > Files and Folders. Only your personal library is read, not
+group libraries, and only items with a PDF are imported.
 
-If your drafts cite papers from an older bibliography, pass it with
-`--bootstrap` in the first run to keep its citekeys. Later runs find them in
-`papers/`:
+**Keep old citekeys.** If your drafts cite an older bibliography, pass it in the
+first run only. Its citekeys are kept; all other fields come from Zotero.
 
 ```bash
-# first run
 chitragupta-importer zotero --data-dir ~/Zotero --out papers \
     --bootstrap old.bib --merge-duplicates
-# later runs
-chitragupta-importer zotero --data-dir ~/Zotero --out papers --merge-duplicates
 ```
 
-`--bootstrap` takes only the citekeys; all other fields come from Zotero,
-without notes or annotations. The summary counts the old entries that got no
-entry of their own:
+The summary counts old entries that are *unmatched* (no item has the same PDF,
+DOI, URL or title), *not included* (the item has no PDF; its citekey is reserved)
+or *dropped* (another entry for the same item kept its citekey).
 
-- **unmatched:** no item has the same PDF, DOI, URL or title.
-- **not included:** the item has no PDF. Its citekey is reserved until it has one.
-- **dropped:** another entry for the same item kept its citekey. The dropped
-  citekey is never used again.
+**Duplicates** are items with the same type and title that share a DOI, a URL or
+an identical PDF. A run that finds any lists them and stops, unless you pass
+`--merge-duplicates`. Merging keeps the oldest item with a PDF and gives it the
+collections and tags of the others. Your Zotero library does not change.
 
-**Duplicates** are items with the same type and title, ignoring case and
-punctuation, that share a DOI, a URL or an identical PDF. In a bootstrap run,
-items also count when the URL of one old entry matches them all and its title
-cannot tell them apart. A run that finds duplicates lists them and stops, unless
-you pass `--merge-duplicates`. Merging keeps the item with a PDF, or the oldest
-if several or none have one. That item gains the others' collections and tags,
-and their attachments if it has no PDF of its own. Groups found only through an
-old entry's URL are saved in `merges.lock`, so that later runs merge them too.
-To import those items separately, delete their line or the whole file.
+In a bootstrap run, items also count as duplicates when one old entry's URL
+matches them all and its title cannot tell them apart. These groups are saved in
+`merges.lock`; delete a line there to import its items separately.
 
 ### bib - Import a BibTeX file
 
 ```bash
-chitragupta-importer bib --bib FILE --out PAPERS [--pdf-dir DIR] [--dry-run]
+chitragupta-importer bib --bib FILE --out DIR [--pdf-dir DIR] [--dry-run]
 ```
 
-Each entry is looked up in OpenAlex and its PDF downloaded from OpenAlex, or
-from arXiv if OpenAlex has no copy, and from no other site. Entries without a
-PDF are left out, and the summary says why. In a trial with 33 computer science
-entries, 16 had a PDF at one of the two. Needs `OPENALEX_API_KEY`.
+Looks each entry up in OpenAlex and downloads its PDF from OpenAlex, or else from
+arXiv, and from no other site. Entries without a PDF are left out and listed with
+the reason. In a trial with 33 computer science entries, 16 had a PDF there.
 
-> [!NOTE]
 > **Cost and time:** a PDF from OpenAlex costs $0.01 and a title search $0.001,
-> out of a free $1 a day; arXiv is free. The run prints the cost before it
-> downloads, and waits 10 seconds between downloads, so 50 PDFs take over 8
-> minutes. If it stops or the allowance runs out, run the same command later.
-> PDFs already in `papers/` are not downloaded again.
+> out of a free $1 a day; arXiv is free. `--dry-run` downloads nothing but still
+> pays for searches. Downloads are 10 seconds apart, so 50 PDFs take over 8
+> minutes. To resume a run that stopped, run it again: PDFs it has are kept.
 
-**Your own PDFs.** Put them in one folder, name each in the `file` field of its
-entry, and pass the folder with `--pdf-dir`:
-
-```bibtex
-@phdthesis{smith2020,
-  title = {Tides},
-  author = {Smith, Jo},
-  year = {2020},
-  file = {smith-tides.pdf},
-}
-```
+**Your own PDFs** are used before any download, and also for papers that OpenAlex
+does not know, such as theses. Put them in one folder, name each in its entry, as
+in `file = {smith-tides.pdf}`, and pass the folder:
 
 ```bash
 chitragupta-importer bib --bib refs.bib --pdf-dir pdfs --out papers
 ```
 
-Your PDF is used before any download, and keeps the entry even when OpenAlex
-does not know the paper, which helps with theses and reports.
+> **Untrusted `.bib` files:** a file from someone else could name any file on your
+> computer, so `file` may only name a PDF directly inside the folder. Keep only
+> papers there, and check the PDFs that the summary lists: an entry can still name
+> the wrong one.
 
-A `.bib` file from someone else could point at any file on your computer, so
-the `file` field may only name a file directly inside the folder:
+- Accepted: `smith.pdf`, `:smith.pdf:PDF` and
+  `Full Text:smith.pdf:application/pdf`. Of several files, the first PDF counts.
+- Refused: paths, symbolic links, hidden files, files over 100 MiB, and names
+  with any of ``/ \ : $ % ~ * ? [ ] { } ` ! < > | "``. The summary gives the
+  reason, and OpenAlex and arXiv are tried instead.
+- The folder and the `--out` directory cannot contain each other.
+- A Zotero export has paths such as `files/12/smith.pdf`. Move the PDFs into one
+  folder and cut the paths to file names, or use `zotero`.
 
-- These forms work: `smith.pdf`, `:smith.pdf:PDF` and
-  `Full Text:smith.pdf:application/pdf`. Of several files, the first `.pdf` is
-  used.
-- Paths, symbolic links and hidden files are refused, and so are names with any
-  of these characters: ``/ \ : $ % ~ * ? [ ] { } ` ! < > | "``
-- The file must be a PDF of at most 100 MiB.
-- The folder cannot contain the `--out` directory or be inside it.
-
-A refused PDF is listed with the reason, and OpenAlex and arXiv are tried
-instead. Without `--pdf-dir`, the `file` field is ignored. Keep only papers in
-the folder, since an entry can still name the wrong one; the summary lists each
-PDF used. A Zotero export has paths such as `files/12/smith.pdf`: move those
-PDFs into one folder and cut the paths to file names, or use `zotero`.
 [`bib-files/`](https://github.com/prasadtalasila/chitragupta-importer/tree/main/bib-files)
-has a small example with files that work and files that are refused:
+has a small example of accepted and refused files.
 
-```bash
-chitragupta-importer bib --bib bib-files/refs.bib \
-    --pdf-dir bib-files/source-pdfs --out papers --dry-run
-```
+**Entry fields.** Your values are kept and OpenAlex fills the gaps. The summary
+lists what to check:
 
-**What ends up in an entry.** Your own values are kept. OpenAlex fills in
-missing fields and adds `doi`, `oa_url` and `pdf_url`. Only common BibTeX
-fields are copied. A field that is too long is dropped, and one with LaTeX
-commands other than accents and simple formatting is written as plain text. A
-citekey with characters such as `:` or `/` is replaced; chitragupta cannot
-update drafts for these, so change them by hand. The summary lists all of these.
-
-Of several versions of a paper in OpenAlex, one with a PDF is picked, preferring
-a published version to a preprint, then the latest; the summary names it. If it
-is not the version you cite (another year, or a report instead of an article),
-its volume, number, pages, publisher and journal are not filled in.
+- fields dropped because they are too long, or written as plain text because of
+  unsafe LaTeX;
+- citekeys replaced because of characters such as `:` or `/`, which you must
+  change in your drafts by hand;
+- the version used when OpenAlex has several. If it is not the one you cite, its
+  volume, number, pages, publisher and journal are not filled in.
 
 ### pdfs - Add a folder of PDFs
 
 ```bash
-chitragupta-importer pdfs --pdf-dir DIR --out PAPERS [--timeout SECONDS] [--dry-run]
+chitragupta-importer pdfs --pdf-dir DIR --out DIR [--timeout SECONDS] [--dry-run]
 ```
 
-For PDFs that have no `.bib` file. It asks no network and needs no API key.
-Fields come from the PDF's XMP metadata, then its basic metadata, then page 1
-(for a title or DOI), so entries can be incomplete or wrong. In a trial with 710
-PDFs compared with their Zotero entries, where both had a value, 98% of the
-DOIs, 81% of the author lists and 80% of the titles agreed. Only half the
-entries with authors got the right list, and the year is often that of the
-file's creation. The summary lists the titles taken from page 1 or the file
-name. Correct entries in `papers/bibliography.bib`; later runs keep your changes.
+For PDFs without a `.bib` file. Needs the `pdf` extra, but no network or API key.
+Reads each PDF directly inside the folder, up to 100 MiB, except symbolic links
+and hidden files. A PDF that takes longer than `--timeout` (15 seconds) to read
+is left out and listed, so that one bad file cannot stall the run.
 
-Only PDFs directly inside the folder are read, up to 100 MiB each, without
-symbolic links or hidden files. A PDF that takes more than 15 seconds to read is
-left out and listed, so that one bad file cannot stall the run; change the limit
-with `--timeout`.
+> **Check the entries:** details come from the PDF's metadata and first page, and
+> can be missing or wrong. In a trial with 710 PDFs, where both had a value, 98%
+> of the DOIs, 81% of the author lists and 80% of the titles agreed with Zotero.
+> Only half the entries with authors got the right list, and the year is often
+> that of the file. Correct them in `papers/bibliography.bib`; later runs keep
+> your changes.
 
-`pdfs` only adds. It skips a PDF that has, in this order:
-
-- the same file as an entry's PDF;
-- the same DOI or arXiv ID;
-- the same title, authors and year;
-- the same title.
-
-The same checks apply between two PDFs of one folder. The last rule also skips a
-different document with the same title, such as a second "Invoice", and the
-summary lists it. An entry you delete is added again, under a new citekey, while
-its PDF stays in the folder.
+`pdfs` only adds. It skips a PDF that has the same file, DOI, arXiv ID or title
+as an entry or an earlier PDF. This can skip a different document with the same
+title, such as a second "Invoice", so check the skipped files in the summary. An
+entry you delete comes back, with a new citekey, while its PDF is in the folder.
 
 ### network - Build a citation network
 
 ```bash
-chitragupta-importer network --out PAPERS
-    [--max-cited N] [--max-citing N] [--max-newest-citing N]
-    [--max-citing-per-paper N] [--min-links N]
+chitragupta-importer network --out DIR [--max-cited N] [--max-citing N]
+    [--max-newest-citing N] [--max-citing-per-paper N] [--min-links N]
     [--request-interval SECONDS] [--refresh] [--mailto ADDRESS]
 ```
 
 Writes `citation-network.gexf`, which chitragupta reads: your papers, the papers
-they cite and the papers that cite them. Needs `OPENALEX_API_KEY`. These options
-keep the network small:
+they cite and the papers that cite them.
 
-- `--max-cited` (50): most outside papers that your papers cite.
-- `--max-citing` (50): most outside papers that cite yours, keeping those with
-  the most links to yours, chosen from the most cited.
-- `--max-newest-citing` (20): the newest papers that cite yours, kept as well,
-  so that recent work appears before it is widely cited. Treat these as leads.
-  `0` turns them off and saves the extra requests.
-- `--max-citing-per-paper` (50): citing papers fetched for each of your papers,
-  the most cited, then the newest.
-- `--min-links` (3): fewest links to your papers that an outside paper needs.
+| Option | Default | Meaning |
+| :--- | ---: | :--- |
+| `--max-cited` | 50 | Most outside papers cited by yours |
+| `--max-citing` | 50 | Most outside papers citing yours |
+| `--max-newest-citing` | 20 | Newest papers citing yours, kept as well; `0` for none |
+| `--max-citing-per-paper` | 50 | Citing papers fetched for each of your papers |
+| `--min-links` | 3 | Fewest links to your papers that an outside paper needs |
+| `--request-interval` | 1 | Seconds between requests; at least 1 |
+| `--refresh` | off | Ignore saved responses and fetch again |
+| `--mailto` | none | Contact address sent to OpenAlex |
 
-For 600 papers, a first build costs about $0.10 to $0.20 of the daily $1, plus
-$1 for every 1,000 title searches. Requests are at least a second apart.
-Responses are cached: works for 180 days, searches and lists of citing papers
-for 30, works that OpenAlex did not have for 7. `--refresh` ignores the cache.
-`--mailto` sends OpenAlex a contact address. A failed run leaves only the cache.
+> **Cost:** a first build for 600 papers costs about $0.10 to $0.20 of the free $1
+> a day, plus $1 for every 1,000 title searches. Responses are saved for 7 to 180
+> days, so later builds cost less.
 
-The summary lists papers not found in OpenAlex. Add the DOI in Zotero and import
-again, or add a line `<citekey><TAB><work ID>` to `openalex.lock`, with a work ID
-such as `W2741809807`; that paper is not searched for again.
+The summary counts the papers not found in OpenAlex and names the first few. Add
+the DOI in Zotero and import again, or add a line `<citekey><TAB><work ID>`, with
+an ID such as `W2741809807`, to `openalex.lock`.
 
-## Using Commands Together
+## Combining sources
 
-Two records are the same paper when their titles agree and they share a DOI, an
-arXiv ID or a PDF, or have the same authors and year.
+`zotero`, `bib` and `pdfs` can update the same `papers/`, in any order. Two
+records are the same paper when their titles agree and they share a DOI, an arXiv
+ID or a PDF.
 
-- If Zotero and the `.bib` file both have a paper, Zotero wins: `bib` skips it,
-  and `zotero` takes over an entry that `bib` added earlier, with its citekey.
-- `zotero` takes over an entry that `pdfs` added on the same terms. Titles from
-  PDFs often differ, which can leave two entries for one paper.
-- `bib` updates an entry that `pdfs` added only if the titles match and they
-  share a DOI, an arXiv ID or a PDF from `--pdf-dir`.
-- `bib` never removes an entry. To remove one, delete it from
-  `papers/bibliography.bib`.
+- **Zotero wins.** `bib` skips a paper that came from Zotero, and `zotero` takes
+  over an entry that `bib` or `pdfs` added. For these, the same title, authors
+  and year are enough.
+- **Titles from PDFs often differ**, which can leave two entries for one paper.
+- **`bib` never removes an entry.** Delete it from `papers/bibliography.bib`, and
+  from your `.bib` file so that it does not come back.
 
 ## Output
 
@@ -249,52 +209,38 @@ papers/
 ├── collections.lock       the short name of each Zotero collection
 ├── renames.lock           old citekeys and their replacements
 ├── merges.lock            duplicates found only through an old entry's URL
-├── pdfs.lock              source and SHA-256 of each PDF from `bib` or `pdfs`
+├── pdfs.lock              source and SHA-256 of each PDF from bib or pdfs
 ├── citation-network.gexf  the citation network
 ├── openalex.lock          the OpenAlex work ID of each paper
 └── .openalex-cache/       saved OpenAlex responses
 ```
 
-Files appear when there is something to put in them. Keep the lock files: later
-runs need them to give each paper the same citekey. A run is refused if
-`renames.lock` is there without `citekeys.lock`. Each entry from Zotero lists
-its collections in the `cg-collections` field, and a comment at the top of the
-bibliography names each collection.
+> **Keep the lock files:** later runs need them to give each paper the same
+> citekey. Nothing is written outside the `--out` directory.
 
-**Citekeys.** A new citekey is the first creator's last name, the first word of
-the title and the year, shortened to at most 20 characters:
-`ostrander_calibrating_2024` becomes `ostrander_calib_2024`. If it is taken, the
-next paper gets `-1`, then `-2`. Once given, a citekey never moves to another
-paper. Dropped citekeys, those of merged items, and old ones longer than 30
-characters are replaced; the change is recorded in `renames.lock` and the
-bibliography, and chitragupta uses it to update your drafts. A PDF under an old
-name stays in `files/` and is reported as unreferenced. If you bootstrapped with
-a version before 0.3.0, which recorded no renames for dropped citekeys,
-bootstrap again into an empty directory.
+**Citekeys** join the first creator's last name, the first word of the title and
+the year, in at most 20 characters, such as `ostrander_calib_2024`. If one is
+taken, the next paper gets `-1`, then `-2`. A citekey never moves to another
+paper. Dropped and merged citekeys, and old ones over 30 characters, are replaced
+and recorded in `renames.lock` and the bibliography, from which chitragupta
+updates your drafts. If you bootstrapped with a version before 0.3.0, bootstrap
+again into an empty directory to record the dropped ones.
+
+**Collections** from Zotero are in each entry's `cg-collections` field; a comment
+at the top of the bibliography gives their names.
 
 ## Configuration
 
-`bib` and `network` need a free [OpenAlex](https://openalex.org) API key
-([get one](https://openalex.org/settings/api)) in the environment. Never commit
-it.
-
-```bash
-export OPENALEX_API_KEY=...
-```
+The only setting is `OPENALEX_API_KEY`, read from the environment by `bib` and
+`network`. Never commit it.
 
 ## Redistribution and licensing
 
-- Each PDF keeps its own copyright. Finding it at OpenAlex or arXiv does not
-  give you the right to share it.
+- Each PDF keeps its own copyright. Finding it at OpenAlex or arXiv does not give
+  you the right to share it.
 - The title inside a PDF from OpenAlex is not checked.
 - A downloaded PDF may be a preprint, with different text and page numbers from
   the version you cite.
-
-## More Information
-
-- [Design documents](https://github.com/prasadtalasila/chitragupta-importer/tree/main/docs/superpowers/specs)
-  and [decisions](https://github.com/prasadtalasila/chitragupta-importer/tree/main/docs/adr)
-- [Glossary](https://github.com/prasadtalasila/chitragupta-importer/blob/main/GLOSSARY.md)
 
 ## License
 
