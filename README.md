@@ -258,7 +258,9 @@ names it.
 order. A paper is the same when its title agrees and either a DOI, arXiv ID or
 PDF is shared or the authors and year agree. Zotero always wins: `bib` skips a paper Zotero gave, and `zotero` takes
 over an entry from a BibTeX file, with its citekey. If another paper has an
-entry's citekey, the entry gets `-1`. `bib` never removes an entry; to remove
+entry's citekey, the entry gets `-1`. `zotero` removes the `pdfs.lock` line of an entry it took
+over when its own PDF differs; it deletes no PDF, and lists those no entry
+uses. `bib` never removes an entry; to remove
 one, delete it from `papers/bibliography.bib`.
 
 **Check yourself:**

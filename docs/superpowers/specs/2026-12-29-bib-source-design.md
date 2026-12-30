@@ -210,6 +210,10 @@ Each PDF is recorded in `papers/pdfs.lock` as soon as it is in place:
 hash still matches its line. A failed run can therefore be resumed, and an
 arXiv copy is not replaced when OpenAlex gains one.
 
+A `zotero` run removes the line of a citekey that is no longer a bib entry's.
+The line stays when Zotero gives the very same PDF: it is then right, and may be
+all that tells a later `bib` run that Zotero has the paper.
+
 ## Entry metadata
 
 | Data | Source |

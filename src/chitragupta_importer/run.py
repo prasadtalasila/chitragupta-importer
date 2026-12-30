@@ -33,8 +33,8 @@ from chitragupta_importer.inputs import (
     read_lock,
     seed_lock,
 )
-from chitragupta_importer.model import Item, Library
-from chitragupta_importer.pdfs import LeftOutReason, main_pdf
+from chitragupta_importer.model import Library
+from chitragupta_importer.pdfs import Included, split_items
 from chitragupta_importer.plan import (
     BIBLIOGRAPHY,
     CITEKEY_LOCK,
@@ -47,6 +47,7 @@ from chitragupta_importer.plan import (
     WriteFailed,
     check_contained,
     item_texts,
+    kept_pdf_lock,
     pdf_destination,
     write_failed,
     write_plan,
@@ -79,7 +80,6 @@ __all__ = [
     "plan_import",
 ]
 
-_Included = dict[str, tuple[Item, Path]]
 # The citekey lock to start from, and the bootstrap that made it.
 _Seed = tuple[dict[str, str], BootstrapResult | None]
 # The citekey lock, the collection lock and the rename lock.
@@ -96,21 +96,7 @@ class _Input:
     taken_over: tuple[str, ...]
 
 
-def _split(library: Library) -> tuple[_Included, dict[str, tuple[str, ...]]]:
-    """Split the items into included (item ID -> item, main PDF) and left out by reason."""
-    included: _Included = {}
-    left_out: dict[str, list[str]] = {}
-    for item in library.items:
-        pdf = main_pdf(item)
-        if isinstance(pdf, LeftOutReason):
-            left_out.setdefault(str(pdf), []).append(item.item_id)
-        else:
-            included[item.item_id] = (item, pdf)
-    ordered = [str(reason) for reason in LeftOutReason if str(reason) in left_out]
-    return included, {reason: tuple(sorted(left_out[reason])) for reason in ordered}
-
-
-def _check_citekeys(included: _Included, lock: Mapping[str, str]) -> None:
+def _check_citekeys(included: Included, lock: Mapping[str, str]) -> None:
     """Refuse when an included item's citekey from the lock is not a safe citekey."""
     for item_id in sorted(included):
         problem = citekey_problem(lock[item_id])
@@ -118,7 +104,7 @@ def _check_citekeys(included: _Included, lock: Mapping[str, str]) -> None:
             raise ImportRefused(f"unsafe citekey {lock[item_id]!r} for item {item_id}: {problem}")
 
 
-def _check_readable(included: _Included) -> None:
+def _check_readable(included: Included) -> None:
     """Refuse when an included item's main PDF cannot be opened for reading."""
     for item_id, (_, pdf) in sorted(included.items()):
         try:
@@ -130,7 +116,7 @@ def _check_readable(included: _Included) -> None:
             ) from error
 
 
-def _bibliography(source: _Input, included: _Included, locks: _Locks, used: set[str]) -> str:
+def _bibliography(source: _Input, included: Included, locks: _Locks, used: set[str]) -> str:
     """The name table, the `cg-renames` block, then every entry by citekey.
 
     Every item still in the library, and every carried entry, holds a live citekey.
@@ -147,7 +133,7 @@ def _bibliography(source: _Input, included: _Included, locks: _Locks, used: set[
     return render_bibliography(header, [texts[citekey] for citekey in sorted(texts)])
 
 
-def _plan(out_dir: Path, source: _Input, included: _Included) -> tuple[Plan, RunSummary]:
+def _plan(out_dir: Path, source: _Input, included: Included) -> tuple[Plan, RunSummary]:
     """The plan and summary for the merged library; the caller adds what was left out."""
     collection_lock = read_lock(out_dir / COLLECTION_LOCK, parse_collection_lock)
     renames = read_lock(out_dir / RENAMES_LOCK, parse_renames_lock)
@@ -188,7 +174,7 @@ def _join(
     return join_bootstrap(lock, seeded, papers, entries), entries
 
 
-def _input(out_dir: Path, seed: _Seed, sources: RenameSources, included: _Included) -> _Input:
+def _input(out_dir: Path, seed: _Seed, sources: RenameSources, included: Included) -> _Input:
     """The input once each included item has taken over the BibTeX entry for its paper."""
     try:
         lock, entries = _join(out_dir, *seed, sources.library)
@@ -217,12 +203,13 @@ def plan_import(
     merged = merged_library(data_dir, bootstrap_from, out_dir / MERGE_LOCK, merge)
     library, duplicates = merged.library, merged.duplicates
     seed = seed_lock(out_dir / CITEKEY_LOCK, library, bootstrap_from, merged.survivor_pdfs)
-    included, left_out = _split(library)
+    included, left_out = split_items(library)
     _check_readable(included)
     sources = RenameSources(library, duplicates, seed[1].successors if seed[1] else {})
     plan, summary = _plan(out_dir, _input(out_dir, seed, sources, included), included)
     summary = replace(summary, bootstrap=seed[1], duplicates=duplicates, left_out=left_out)
-    return replace(plan, merge_lock=merged.ties), summary
+    pdf_lock = kept_pdf_lock(out_dir, plan)
+    return replace(plan, merge_lock=merged.ties, pdf_lock=pdf_lock), summary
 
 
 def import_zotero(

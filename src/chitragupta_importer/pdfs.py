@@ -4,7 +4,9 @@ from enum import StrEnum
 from hashlib import sha256
 from pathlib import Path
 
-from chitragupta_importer.model import Attachment, Item
+from chitragupta_importer.model import Attachment, Item, Library
+
+Included = dict[str, tuple[Item, Path]]
 
 
 class LeftOutReason(StrEnum):
@@ -41,3 +43,17 @@ def main_pdf(item: Item) -> Path | LeftOutReason:
     if not on_disk:
         return LeftOutReason.PDF_MISSING_ON_DISK
     return min(on_disk)[2]
+
+
+def split_items(library: Library) -> tuple[Included, dict[str, tuple[str, ...]]]:
+    """Split the items into included (item ID -> item, main PDF) and left out by reason."""
+    included: Included = {}
+    left_out: dict[str, list[str]] = {}
+    for item in library.items:
+        pdf = main_pdf(item)
+        if isinstance(pdf, LeftOutReason):
+            left_out.setdefault(str(pdf), []).append(item.item_id)
+        else:
+            included[item.item_id] = (item, pdf)
+    ordered = [str(reason) for reason in LeftOutReason if str(reason) in left_out]
+    return included, {reason: tuple(sorted(left_out[reason])) for reason in ordered}
