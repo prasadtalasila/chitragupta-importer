@@ -73,6 +73,11 @@ def _feed(path: Path, keep: Keep) -> None:
             keep(chunk)
 
 
+def read_pdf(path: Path) -> LocalPdf:
+    """Read a regular, non-symlinked PDF within the size limit once, for its SHA-256."""
+    return LocalPdf(path, check_pdf(lambda keep: _feed(path, keep), lambda _: None))
+
+
 def save_local(pdf: LocalPdf, dest: Path) -> str:
     """Copy the PDF to `dest`, all or nothing, with every check again; return its SHA-256."""
     return save_pdf(lambda keep: _feed(pdf.path, keep), dest)
@@ -99,7 +104,7 @@ class PdfFolder:
         _check_name(name)
         path = self._folder / name
         try:
-            return LocalPdf(path, check_pdf(lambda keep: _feed(path, keep), lambda _: None))
+            return read_pdf(path)
         except DownloadFailed as failed:
             raise DownloadFailed(f"{failed}: {name}") from None
         except FileNotFoundError:
