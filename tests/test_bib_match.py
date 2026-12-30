@@ -22,9 +22,25 @@ def test_author_names_read_both_orders_and_latex():
     assert not author_names("")
 
 
+def test_author_names_split_ties_and_joined_initials():
+    text = r"Bernhard K.~Aichernig and B.Aichernig and Abrial, J.-R. and Pe\~{n}a, A."
+    assert author_names(text) == (
+        "Bernhard K. Aichernig",
+        "B. Aichernig",
+        "J.-R. Abrial",
+        "A. Peña",
+    )
+
+
 @pytest.mark.parametrize(
     ("name", "expected"),
-    [("Anna Lüdecke", "ludecke"), ("Østergaard, Bo", "ostergaard"), ("", ""), ("van Beek", "beek")],
+    [
+        ("Anna Lüdecke", "ludecke"),
+        ("Østergaard, Bo", "ostergaard"),
+        ("", ""),
+        ("van Beek", "beek"),
+        ("B.Aichernig", "aichernig"),
+    ],
 )
 def test_surname_ignores_case_and_accents(name, expected):
     assert surname(name) == expected

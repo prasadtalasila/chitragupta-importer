@@ -11,6 +11,7 @@ from chitragupta_importer.normalise import normal_doi
 
 _YEAR = re.compile(r"(?<!\d)\d{4}(?!\d)")
 _AND = re.compile(r"\s+and\s+", re.IGNORECASE)
+_JOINED_INITIAL = re.compile(r"\.(?=[^\W\d_])")
 _DOI = re.compile(r"10\.\d{4,9}/\S+")
 _DOI_LINK = re.compile(rf"doi\.org/({_DOI.pattern})", re.IGNORECASE)
 _NO_DECOMPOSITION = str.maketrans({"ø": "o", "đ": "d", "ł": "l", "ð": "d", "æ": "ae", "œ": "oe"})
@@ -40,11 +41,16 @@ class BibEntry:  # pylint: disable=too-many-instance-attributes
         return self.fields.get("author", "").split()[-1:] == ["others"]
 
 
+def _spaced(name: str) -> str:
+    """The name with a space for each tie (`K.~Aichernig`) and after an initial (`B.Aichernig`)."""
+    return " ".join(_JOINED_INITIAL.sub(". ", name.replace("~", " ")).split())
+
+
 def author_names(text: str) -> tuple[str, ...]:
     """The names of a BibTeX author list as `First Last`, without `others`."""
     names = []
     for name in _AND.split(clean(text)):
-        last, comma, first = decode(name).partition(",")
+        last, comma, first = _spaced(decode(name)).partition(",")
         plain = f"{first.strip()} {last.strip()}" if comma else last.strip()
         if plain not in ("", "others"):
             names.append(plain)
@@ -53,7 +59,7 @@ def author_names(text: str) -> tuple[str, ...]:
 
 def surname(name: str) -> str:
     """The last word of a `First Last` or `Last, First` name, without case or accents."""
-    last = name.partition(",")[0] if "," in name else name
+    last = _spaced(name).partition(",")[0]
     folded = unicodedata.normalize("NFKD", last.casefold().translate(_NO_DECOMPOSITION))
     words = "".join(c for c in folded if not unicodedata.combining(c)).split()
     return words[-1] if words else ""
