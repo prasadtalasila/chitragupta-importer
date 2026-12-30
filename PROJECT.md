@@ -149,7 +149,8 @@ arXiv alone, and records them in `papers/pdfs.lock`. The `network`
 command, and only it, writes `papers/citation-network.gexf` and
 `papers/openalex.lock`. Both use `papers/.openalex-cache/`; a failed
 `network` run leaves only the cache, a failed `bib` run also the PDFs it
-has downloaded and their lock.
+has downloaded and their lock. A `zotero` run records in
+`papers/merges.lock` the duplicate groups that only its bootstrap could see.
 
 The design is in
 `docs/superpowers/specs/2026-11-13-zotero-importer-design.md`,

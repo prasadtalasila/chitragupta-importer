@@ -147,6 +147,11 @@ The record of every PDF the `bib` command downloaded, by citekey, with its
 source and SHA-256, in `pdfs.lock`.
 _Avoid_: download log, index
 
+**Merge lock**:
+The record of every duplicate group that only a bootstrap's URL tie made, by
+item ID, in `merges.lock`, so that later import runs merge it too.
+_Avoid_: duplicates file
+
 **Clash suffix**:
 The `-N` added once to the second and later claimants of the same citekey,
 or of the same segment slug among siblings, and never changed afterwards.

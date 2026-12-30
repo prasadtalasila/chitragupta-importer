@@ -108,7 +108,9 @@ count too. An import run that finds duplicates lists them and exits 1,
 unless `--merge-duplicates` is given.
 Merging keeps the item with its own PDF (the oldest, if several); it gains
 the others' collections and tags, and their attachments only if it has no
-PDF.
+PDF. Groups that only an old entry's URL ties together are kept in
+`merges.lock`, so later runs merge them too; delete its line, or the file, to
+import the items separately.
 
 **Bootstrap** freezes the citekeys of the old bibliography and copies
 nothing else: every field comes from Zotero's current data, without notes
@@ -144,6 +146,8 @@ papers/
 │                         `renamed:<citekey>` -> `<citekey>`
 ├── collections.lock      collection ID -> segment slug, parent and name
 ├── renames.lock          old citekey -> successor; written once there is a rename
+├── merges.lock           items a bootstrap merged by URL alone, one group per line;
+│                         written once there is one
 ├── pdfs.lock             citekey -> source and SHA-256 of each PDF `bib` downloaded
 └── files/
     └── <citekey>.pdf     the item's main PDF
@@ -210,9 +214,14 @@ field that is too long is dropped, and one with a LaTeX command other than
 accents and simple formatting is written as plain text; the summary lists both.
 A `file` field is ignored.
 
+**Versions:** when OpenAlex lists a paper more than once, such as a conference
+paper and its journal article, the version with a PDF is used; if several
+have one, a published version before a preprint, then the latest. The summary
+names it.
+
 **With Zotero:** `bib` and `zotero` can update the same `papers/`, in either
-order. A paper is the same when its title agrees and a DOI, arXiv ID or PDF is
-shared. Zotero always wins: `bib` skips a paper Zotero gave, and `zotero` takes
+order. A paper is the same when its title agrees and either a DOI, arXiv ID or
+PDF is shared or the authors and year agree. Zotero always wins: `bib` skips a paper Zotero gave, and `zotero` takes
 over an entry from a BibTeX file, with its citekey. If another paper has an
 entry's citekey, the entry gets `-1`. `bib` never removes an entry; to remove
 one, delete it from `papers/bibliography.bib`.

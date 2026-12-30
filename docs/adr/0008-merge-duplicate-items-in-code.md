@@ -27,6 +27,9 @@ as one whose copies were already merged in Zotero.
   frozen key and creates a new one (see chitragupta-importer#4).
 - A URL alone groups items only through a bootstrap tie that the title
   cannot break, so a generic URL shared by distinct works does not merge them.
+- Later runs cannot see such a tie, so `merges.lock` records it; without that,
+  the next run gave the merged item a citekey of its own. `citekeys.lock`
+  keeps its format.
 - The grouping takes any items and a pluggable survivor rule, ready for
   duplicates across reference managers once an import run reads several
   libraries.

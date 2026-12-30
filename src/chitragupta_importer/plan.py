@@ -6,6 +6,7 @@ from pathlib import Path
 
 from chitragupta_importer.bibtex import render_entry
 from chitragupta_importer.citekeys import format_citekey_lock
+from chitragupta_importer.duplicates import format_merge_lock
 from chitragupta_importer.inputs import ImportRefused
 from chitragupta_importer.model import Item
 from chitragupta_importer.renames import format_renames_lock
@@ -17,8 +18,17 @@ CITEKEY_LOCK = "citekeys.lock"
 COLLECTION_LOCK = "collections.lock"
 RENAMES_LOCK = "renames.lock"
 PDF_LOCK = "pdfs.lock"
+MERGE_LOCK = "merges.lock"
 FILES = "files"
-OUTPUTS = (BIBLIOGRAPHY, CITEKEY_LOCK, COLLECTION_LOCK, RENAMES_LOCK, PDF_LOCK, FILES)
+OUTPUTS = (
+    BIBLIOGRAPHY,
+    CITEKEY_LOCK,
+    COLLECTION_LOCK,
+    RENAMES_LOCK,
+    MERGE_LOCK,
+    PDF_LOCK,
+    FILES,
+)
 
 
 class WriteFailed(Exception):
@@ -37,6 +47,7 @@ class Plan:
     citekey_lock: dict[str, str]
     collection_lock: dict[str, CollectionRecord]
     renames_lock: dict[str, str]
+    merge_lock: frozenset[frozenset[str]] = frozenset()
 
 
 def check_contained(out_dir: Path, names: Iterable[str]) -> None:
@@ -68,13 +79,15 @@ def item_texts(
 
 
 def write_plan(out_dir: Path, plan: Plan) -> None:
-    """Write PDFs, the rename lock, the bibliography, the citekey lock, then the collection lock.
+    """Write PDFs, the merge and rename locks, the bibliography, then the other locks.
 
-    The rename lock goes first: a row ahead of its citekey lock is harmless,
-    but one lost after it is never found again.
+    The merge and rename locks go first: a row ahead of its citekey lock is
+    harmless, but one lost after it is never found again.
     """
     for dest, src in sorted(plan.pdfs.items()):
         copy_pdf(src, dest)
+    if plan.merge_lock:
+        atomic_write(out_dir / MERGE_LOCK, format_merge_lock(plan.merge_lock))
     if plan.renames_lock:
         atomic_write(out_dir / RENAMES_LOCK, format_renames_lock(plan.renames_lock))
     atomic_write(out_dir / BIBLIOGRAPHY, plan.bibliography)

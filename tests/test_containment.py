@@ -11,7 +11,7 @@ from chitragupta_importer.network.select import Bounds
 from chitragupta_importer.run import ImportRefused, import_zotero
 from chitragupta_importer.write import first_outside
 
-LOCKS = ["bibliography.bib", "citekeys.lock", "collections.lock", "renames.lock"]
+LOCKS = ["bibliography.bib", "citekeys.lock", "collections.lock", "renames.lock", "merges.lock"]
 
 
 def _outside(tmp_path):

@@ -40,6 +40,7 @@ from chitragupta_importer.plan import (
     CITEKEY_LOCK,
     COLLECTION_LOCK,
     FILES,
+    MERGE_LOCK,
     OUTPUTS,
     RENAMES_LOCK,
     Plan,
@@ -213,13 +214,15 @@ def plan_import(
     check_contained(out_dir, OUTPUTS)
     check_bootstrap(out_dir / CITEKEY_LOCK, bootstrap_from)
     check_renames(out_dir / CITEKEY_LOCK, out_dir / RENAMES_LOCK)
-    library, duplicates, survivor_pdfs = merged_library(data_dir, bootstrap_from, merge)
-    seed = seed_lock(out_dir / CITEKEY_LOCK, library, bootstrap_from, survivor_pdfs)
+    merged = merged_library(data_dir, bootstrap_from, out_dir / MERGE_LOCK, merge)
+    library, duplicates = merged.library, merged.duplicates
+    seed = seed_lock(out_dir / CITEKEY_LOCK, library, bootstrap_from, merged.survivor_pdfs)
     included, left_out = _split(library)
     _check_readable(included)
     sources = RenameSources(library, duplicates, seed[1].successors if seed[1] else {})
     plan, summary = _plan(out_dir, _input(out_dir, seed, sources, included), included)
-    return plan, replace(summary, bootstrap=seed[1], duplicates=duplicates, left_out=left_out)
+    summary = replace(summary, bootstrap=seed[1], duplicates=duplicates, left_out=left_out)
+    return replace(plan, merge_lock=merged.ties), summary
 
 
 def import_zotero(
