@@ -220,10 +220,19 @@ after Zotero's PDF has changed.
 | :--- | :--- |
 | Citekey | the bib, if safe |
 | Title, authors, venue and other citation fields | the bib |
-| Missing fields | OpenAlex, escaped as plain text |
+| Missing title, authors and year | OpenAlex, escaped as plain text |
+| Missing volume, number, pages, publisher and journal | OpenAlex, only from the version cited |
 | `oa_url`, `pdf_url` | OpenAlex; written for the reader, never fetched |
 | DOI and arXiv ID | OpenAlex; the bib's when OpenAlex has none |
 | `file` | generated: `files/<citekey>.pdf` |
+
+The work matched can be another version than the one cited, chosen because
+it has a PDF. Its volume, number, pages, publisher and journal would then
+give a false citation, so they are filled in only when the DOIs are equal, or
+when the bib's year is missing or the work's, and both or neither are reports
+(`techreport` or `report` in the bib, `report` at OpenAlex). Otherwise the
+summary names the version and the fields left out. The DOI and links are
+still written, since they point to the PDF held.
 
 A missing `booktitle` is reported, not filled: OpenAlex gives the series.
 Links must be `http` or `https`.
@@ -291,7 +300,8 @@ entry to check:
   request`, or the failures of
   both downloads: `download failed`, `not a PDF`, `rejected redirect`,
   `too large`;
-- which version was used of a paper OpenAlex lists more than once;
+- which version was used of a paper OpenAlex lists more than once, or when
+  fields were left out because it is not the version cited;
 - arXiv ID taken from the bibliography;
 - PDF from arXiv for an entry with a journal or booktitle: quotes and page
   numbers may differ from the version cited. OpenAlex does not say which

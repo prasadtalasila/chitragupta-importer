@@ -74,8 +74,8 @@ def test_dry_run_cache_keeps_responses_in_memory(tmp_path):
 
 
 @pytest.mark.parametrize(("count", "time"), [(3, "30 seconds"), (30, "5 minutes")])
-def test_estimate_gives_the_least_time(count, time):
-    assert download_estimate(count, 0, 10.0).endswith(f"at least {time}")
+def test_estimate_gives_the_approximate_time(count, time):
+    assert download_estimate(count, 0, 10.0).endswith(f"about {time}")
 
 
 def test_summary_lists_every_entry_to_check_without_control_characters():

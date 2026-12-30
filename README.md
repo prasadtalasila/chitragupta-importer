@@ -187,6 +187,10 @@ journal article, the importer picks one with a PDF. Among those it prefers a
 published version to a preprint, and then the latest. The summary names the
 version.
 
+If that is not the version you cite (another year, or a report instead of an
+article), its volume, number, pages, publisher and journal are not filled in,
+and the summary says so.
+
 ### Use it together with Zotero
 
 Two records are the same paper when their titles agree and they share a DOI, an
