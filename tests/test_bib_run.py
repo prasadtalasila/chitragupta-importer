@@ -58,7 +58,7 @@ def test_fresh_directory(world):
     assert not summary.notes
     assert world.progress == [
         "matching 4 entries with OpenAlex",
-        "downloading 2 PDFs: 1 from OpenAlex ($0.01), 1 from arXiv; at least 20 seconds",
+        "downloading 2 PDFs: 1 from OpenAlex ($0.01), 1 from arXiv; about 20 seconds",
         "[1/2] ada2020",
         "[2/2] boat",
     ]

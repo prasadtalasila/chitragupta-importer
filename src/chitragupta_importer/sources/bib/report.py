@@ -41,12 +41,12 @@ def printable(text: str) -> str:
 
 
 def download_estimate(openalex: int, arxiv: int, interval: float) -> str:
-    """The line printed before the first download: how many, their cost and the least time."""
+    """The line printed before the first download: how many, their cost and the rough time."""
     seconds = (openalex + arxiv) * interval
     time = f"{seconds:.0f} seconds" if seconds < 120 else f"{seconds / 60:.0f} minutes"
     return (
         f"downloading {openalex + arxiv} PDFs: {openalex} from OpenAlex"
-        f" (${openalex * PRICE:.2f}), {arxiv} from arXiv; at least {time}"
+        f" (${openalex * PRICE:.2f}), {arxiv} from arXiv; about {time}"
     )
 
 
