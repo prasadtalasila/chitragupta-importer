@@ -4,15 +4,16 @@ Imports your papers from Zotero or a BibTeX file into a `papers/` directory
 that [chitragupta](https://github.com/prasadtalasila/chitragupta) can read. The
 directory holds one bibliography and one PDF per paper.
 
-It has three commands:
+It has four commands:
 
 | Command | Purpose |
 | :--- | :--- |
 | `zotero` | import your personal Zotero library |
 | `bib` | import a `.bib` file, with your own PDFs or ones from OpenAlex and arXiv |
+| `pdfs` | add a folder of PDFs, using only what the files say |
 | `network` | build a citation network of the imported papers |
 
-`zotero` and `bib` can update the same `papers/`, in any order. None of the
+`zotero`, `bib` and `pdfs` can update the same `papers/`, in any order. None of the
 commands changes your Zotero data, your `.bib` file or your original PDFs, and
 nothing is written outside the directory you give with `--out`.
 
@@ -209,6 +210,43 @@ citekey of a new entry belongs to another paper, the new entry gets `-1`.
 - The importer does not check the title inside a PDF from OpenAlex.
 - The PDF may be a preprint, with different text and page numbers from the
   version you cite.
+
+## Import a folder of PDFs
+
+Use `pdfs` for PDFs that have no `.bib` file. It asks no network and needs no
+API key. It reads each PDF with [PyMuPDF](https://pymupdf.readthedocs.io), which
+is an optional extra under the
+[AGPL-3.0 or a commercial licence](https://pymupdf.readthedocs.io/en/latest/about.html#license-and-copyright),
+unlike this MIT project:
+
+```bash
+uv tool install 'chitragupta-importer[pdf]'
+chitragupta-importer pdfs --pdf-dir my-pdfs --out papers --dry-run
+chitragupta-importer pdfs --pdf-dir my-pdfs --out papers
+```
+
+The fields come from the PDF's XMP metadata, then its basic metadata, then page
+1 (for a title or DOI). Nothing is looked up, so entries can be incomplete or
+wrong: in a trial with 710 PDFs, compared with their Zotero entries, 98% of the
+DOIs, 80% of the author lists and 78% of the titles agreed. The year is often
+that of the file's creation. The summary lists the titles taken from page 1 or
+the file name. Correct entries in `papers/bibliography.bib`; later runs keep
+your changes.
+
+`pdfs` only adds. It never changes or removes an entry, and skips a PDF that
+has, in this order:
+
+- the same file as an entry's PDF;
+- the same DOI;
+- the same title, authors and year;
+- the same title.
+
+The same checks apply between two PDFs of one folder. An entry you delete is
+added again while its PDF stays in the folder. Only PDFs directly inside the
+folder are read, up to 100 MiB each, without symbolic links or hidden files.
+
+A later `zotero` run takes over an entry that `pdfs` added when the library has
+that paper, and a later `bib` run updates it when your `.bib` file has it.
 
 ## Build a citation network
 

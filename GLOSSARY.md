@@ -6,6 +6,16 @@ from.
 
 ## Sources
 
+**PDF folder**:
+A folder of PDFs a person wants in the papers directory; `pdfs` reads only the
+files directly inside it.
+_Avoid_: PDF directory, library (for the folder)
+
+**Clash**:
+A PDF that may be a paper the bibliography already has: the same file, DOI,
+byline or title. `pdfs` skips it.
+_Avoid_: conflict, duplicate (which is about items of one library)
+
 **Reference manager**:
 An application a person keeps their papers in, such as Zotero, Mendeley or
 JabRef.

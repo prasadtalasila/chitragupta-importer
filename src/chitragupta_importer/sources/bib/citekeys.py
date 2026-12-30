@@ -2,7 +2,7 @@
 
 import re
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from chitragupta_importer.carried import ExistingEntry
@@ -65,7 +65,7 @@ def _file_name(citekey: str) -> str:
     return unicodedata.normalize("NFC", citekey).casefold()
 
 
-def _stem(entry: BibEntry) -> str:
+def entry_stem(entry: BibEntry) -> str:
     """The key rule's stem for the entry."""
     names = [name.rpartition(" ") for name in entry.authors[:1]]
     creators = tuple(Creator(last, first, not first, "author") for first, _, last in names)
@@ -146,6 +146,15 @@ class Citekeys:
         self._used.add(_file_name(citekey))
         return {owner: citekey}
 
+    def reserve(self, citekeys: Iterable[str]) -> None:
+        """Keep these from being given to a paper."""
+        self._used |= {_file_name(citekey) for citekey in citekeys}
+
+    def add(self, entry: BibEntry) -> tuple[str, dict[str, str]]:
+        """A new citekey by the key rule, and its lock line."""
+        citekey = self._free(entry_stem(entry))
+        return citekey, self._claim(citekey, citekey)
+
     def place(self, match: Match) -> Placement:
         """The match's citekey: the one its paper has, else its own, else a new one."""
         key = match.entry.citekey
@@ -157,7 +166,7 @@ class Citekeys:
         if _usable(key):
             citekey = self._free(key)
             return Placement(citekey, self._claim(key, citekey))
-        citekey = self._free(_stem(match.entry))
+        citekey = self._free(entry_stem(match.entry))
         lock = self._claim(key, citekey)
         if not key.isprintable() or _file_name(key) in self._used:
             return Placement(citekey, lock)

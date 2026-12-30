@@ -142,6 +142,9 @@ longer than 30 characters: the old spelling stays reserved and the
 rename is recorded in `papers/renames.lock` and the bibliography's
 `cg-renames` block.
 
+The `pdfs` command only adds entries and PDFs, asks no network, and records
+its PDFs in `papers/pdfs.lock` as `bib` does.
+
 The `zotero` and `bib` commands update the same directory: each keeps the
 other's entries, and Zotero wins when both have a paper. The `bib`
 command, and only it, downloads PDFs, from `content.openalex.org` and
@@ -156,5 +159,6 @@ has added and their lock. A `zotero` run records in
 The design is in
 `docs/superpowers/specs/2026-11-13-zotero-importer-design.md`,
 `docs/superpowers/specs/2026-11-24-citekey-renames-design.md`,
-`docs/superpowers/specs/2026-12-21-citation-network-design.md` and
-`docs/superpowers/specs/2026-12-29-bib-source-design.md`.
+`docs/superpowers/specs/2026-12-21-citation-network-design.md`,
+`docs/superpowers/specs/2026-12-29-bib-source-design.md` and
+`docs/superpowers/specs/2026-12-30-pdf-folder-design.md`.

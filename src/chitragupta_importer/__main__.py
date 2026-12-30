@@ -17,6 +17,7 @@ from chitragupta_importer.run import ImportRefused, WriteFailed, import_zotero
 from chitragupta_importer.sources.bib.report import print_bib_summary
 from chitragupta_importer.sources.bib.run import import_bib
 from chitragupta_importer.sources.bib.tools import make_tools
+from chitragupta_importer.sources.pdf.cli import pdfs
 from chitragupta_importer.sources.zotero import UnknownSchema, UnreadableLibrary
 
 REFUSALS = (
@@ -54,6 +55,9 @@ Import a BibTeX file, with PDFs from OpenAlex and arXiv
 The same, using your own PDFs first:
   chitragupta-importer bib --bib refs.bib --pdf-dir pdfs --out papers
 
+Import a folder of PDFs, without any network:
+  chitragupta-importer pdfs --pdf-dir pdfs --out papers
+
 Build the citation network from the imported bibliography
 (OPENALEX_API_KEY must be set):
   chitragupta-importer network --out papers"""
@@ -64,6 +68,9 @@ Build the citation network from the imported bibliography
 @click.version_option(package_name="chitragupta-importer")
 def main() -> None:
     """Import a reference manager's library into a papers/ directory for chitragupta."""
+
+
+main.add_command(pdfs)
 
 
 @main.command("zotero", epilog=EXAMPLES)
