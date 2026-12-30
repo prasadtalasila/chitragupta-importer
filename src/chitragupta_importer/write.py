@@ -3,7 +3,7 @@
 import os
 import shutil
 import tempfile
-from collections.abc import Set
+from collections.abc import Iterable, Set
 from pathlib import Path
 
 
@@ -17,7 +17,14 @@ def _read_umask() -> int:
 UMASK = _read_umask()
 
 
-def _replace_via_temp(dest: Path, fill) -> None:
+def first_outside(out_dir: Path, names: Iterable[str]) -> Path | None:
+    """The first of `out_dir/name` that resolves outside `out_dir`, or None."""
+    root = out_dir.resolve()
+    paths = (out_dir / name for name in names)
+    return next((path for path in paths if not path.resolve().is_relative_to(root)), None)
+
+
+def replace_via_temp(dest: Path, fill) -> None:
     """Fill a temp file next to `dest`, fsync it, give it the umask mode, move it onto `dest`."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temp_name = tempfile.mkstemp(dir=dest.parent, prefix=f".{dest.name}.")
@@ -37,7 +44,7 @@ def _replace_via_temp(dest: Path, fill) -> None:
 def atomic_write(path: Path, text: str) -> None:
     """Write `text` to `path` as UTF-8 with LF line endings, all or nothing."""
     data = text.encode("utf-8")
-    _replace_via_temp(path, lambda handle: handle.write(data))
+    replace_via_temp(path, lambda handle: handle.write(data))
 
 
 def _same_bytes(a: Path, b: Path) -> bool:
@@ -56,7 +63,7 @@ def copy_pdf(src: Path, dest: Path) -> bool:
     if dest.is_file() and _same_bytes(src, dest):
         return False
     with src.open("rb") as source:
-        _replace_via_temp(dest, lambda handle: shutil.copyfileobj(source, handle))
+        replace_via_temp(dest, lambda handle: shutil.copyfileobj(source, handle))
     return True
 
 

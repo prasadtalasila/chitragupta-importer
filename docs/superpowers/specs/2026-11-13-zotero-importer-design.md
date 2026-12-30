@@ -365,7 +365,10 @@ citekeys that would be dropped.
   several items at the URL level, and whose tie the title cannot break, makes
   those items one duplicate group too, whatever their types and titles.
   (A generic URL shared by items whose titles do break the tie, such as a
-  project's deliverables page, groups nothing.)
+  project's deliverables page, groups nothing.) Later runs have no existing
+  bibliography to find the tie in, so the group is kept in
+  `papers/merges.lock`, its item IDs on one line separated by tabs. Members
+  no longer in the library are ignored.
 - **Survivor:** chosen by a pluggable rule `Callable[[Sequence[Item]], Item]`.
   The rule used: the item with its own PDF on disk; among several, the oldest
   `dateAdded`; ties broken by the smaller item ID.

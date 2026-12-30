@@ -4,11 +4,22 @@ Everything here only reads; each refusal is an ImportRefused.
 """
 
 from collections.abc import Mapping, Sequence, Set
+from dataclasses import dataclass
 from pathlib import Path
 
 from chitragupta_importer.bootstrap import BootstrapResult, bootstrap, url_tie_groups
-from chitragupta_importer.citekeys import DROPPED_PREFIX, parse_citekey_lock
-from chitragupta_importer.duplicates import duplicate_groups, merge_duplicates, pdf_then_oldest
+from chitragupta_importer.citekeys import (
+    BIB_PREFIX,
+    DROPPED_PREFIX,
+    RENAMED_PREFIX,
+    parse_citekey_lock,
+)
+from chitragupta_importer.duplicates import (
+    duplicate_groups,
+    merge_duplicates,
+    parse_merge_lock,
+    pdf_then_oldest,
+)
 from chitragupta_importer.model import Library
 from chitragupta_importer.normalise import item_pdf_hashes
 from chitragupta_importer.sources.zotero import read_library
@@ -53,11 +64,21 @@ def _cannot_read(error: OSError, stage: str) -> ImportRefused:
     return ImportRefused(f"{error.filename}: cannot read {stage} ({error.strerror})")
 
 
+def _only_bib(lock: Mapping[str, str]) -> bool:
+    """Whether the lock holds entries of BibTeX files, and none of a reference manager."""
+    owners = [i for i in lock if not i.startswith((DROPPED_PREFIX, RENAMED_PREFIX))]
+    return bool(owners) and all(item_id.startswith(BIB_PREFIX) for item_id in owners)
+
+
 def check_bootstrap(lock_path: Path, bootstrap_from: Path | None) -> None:
-    """Refuse a bootstrap into an existing citekey lock or from an unreadable file."""
+    """Refuse a bootstrap from an unreadable file or into a citekey lock already in use.
+
+    A lock that holds only entries of BibTeX files is still open to one.
+    """
     if bootstrap_from is None:
         return
-    if lock_path.exists():
+    lock = read_lock(lock_path, parse_citekey_lock)
+    if lock_path.exists() and not _only_bib(lock):
         raise ImportRefused(f"{lock_path} exists: bootstrap needs a new citekey lock")
     try:
         bootstrap_from.read_bytes().decode("utf-8")
@@ -74,19 +95,39 @@ def check_renames(lock_path: Path, renames_path: Path) -> None:
         )
 
 
-def merged_library(
-    data_dir: Path, bootstrap_from: Path | None, merge: bool
-) -> tuple[Library, dict[str, str], dict[str, set[str]]]:
+@dataclass(frozen=True)
+class MergedLibrary:
     """The library with each duplicate group merged into its survivor.
 
-    Also returns each non-survivor's survivor and each survivor's own PDF
-    hashes. Without `merge`, any duplicate group refuses the import run.
+    `duplicates` maps each non-survivor to its survivor, `survivor_pdfs` each
+    survivor to its own PDF hashes. `ties` are the groups a bootstrap's URL
+    ties made, in this run or an earlier one: only the merge lock knows them.
     """
-    library = read_library(data_dir)
+
+    library: Library
+    duplicates: dict[str, str]
+    survivor_pdfs: dict[str, set[str]]
+    ties: frozenset[frozenset[str]]
+
+
+def _ties(library: Library, bootstrap_from: Path | None, merge_lock: Path) -> frozenset:
+    """The groups in the merge lock and those this run's bootstrap ties."""
+    recorded = read_lock(merge_lock, parse_merge_lock)
     try:
-        extra = [] if bootstrap_from is None else url_tie_groups(bootstrap_from, library)
+        found = [] if bootstrap_from is None else url_tie_groups(bootstrap_from, library)
     except OSError as error:
         raise _cannot_read(error, "during bootstrap") from error
+    return frozenset(recorded).union(found)
+
+
+def merged_library(
+    data_dir: Path, bootstrap_from: Path | None, merge_lock: Path, merge: bool
+) -> MergedLibrary:
+    """Merge the library's duplicate groups; without `merge`, any group refuses the run."""
+    library = read_library(data_dir)
+    ties = _ties(library, bootstrap_from, merge_lock)
+    present = {item.item_id for item in library.items}
+    extra = [group & present for group in ties if len(group & present) > 1]
     try:
         groups = duplicate_groups(library, extra)
         if groups and not merge:
@@ -96,7 +137,7 @@ def merged_library(
         pdfs = {kept: item_pdf_hashes(items[kept]) for kept in set(duplicates.values())}
     except OSError as error:
         raise _cannot_read(error, "while merging duplicate items") from error
-    return merged, duplicates, pdfs
+    return MergedLibrary(merged, duplicates, pdfs, ties)
 
 
 def seed_lock(
