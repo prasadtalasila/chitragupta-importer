@@ -16,7 +16,8 @@ _PRISM = {
 
 def plain(text: str) -> str:
     """One line, without the braces and backslashes that LaTeX would act on."""
-    return clean(text.translate(str.maketrans("", "", "{}\\")))
+    # A backslash stays visible as `/`, so that a Windows login is still told apart.
+    return clean(text.translate(str.maketrans({"{": None, "}": None, "\\": "/"})))
 
 
 def _field(tag: str) -> str:
@@ -50,10 +51,14 @@ def xmp_fields(xml: str) -> dict[str, list[str]]:
     """The values the XMP metadata gives for each field."""
     root = _root(xml)
     found: dict[str, list[str]] = {}
+    tried: set[str] = set()
     for element in () if root is None else root.iter():
         for key, value in element.attrib.items():
             if (name := _field(key)) and (text := plain(value)):
                 found.setdefault(name, [text])
-        if (name := _field(element.tag)) and (values := _values(element)):
-            found.setdefault(name, values)
+        # Only the outermost: walking each of many nested ones takes quadratic time.
+        if (name := _field(element.tag)) and name not in tried:
+            tried.add(name)
+            if values := _values(element):
+                found[name] = values
     return found

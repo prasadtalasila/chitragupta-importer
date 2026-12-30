@@ -150,6 +150,10 @@ class Citekeys:
         """Keep these from being given to a paper."""
         self._used |= {_file_name(citekey) for citekey in citekeys}
 
+    def claim(self, citekey: str) -> dict[str, str]:
+        """The lock line for an entry that has this citekey and none."""
+        return self._claim(citekey, citekey)
+
     def add(self, entry: BibEntry) -> tuple[str, dict[str, str]]:
         """A new citekey by the key rule, and its lock line."""
         citekey = self._free(entry_stem(entry))

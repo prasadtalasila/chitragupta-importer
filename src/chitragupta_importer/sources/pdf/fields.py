@@ -6,10 +6,13 @@ from pathlib import Path
 
 import pymupdf
 
+from chitragupta_importer.sources.bib.entries import safe_doi
 from chitragupta_importer.sources.pdf.xmp import plain, xmp_fields
 
 _JUNK_TITLE = re.compile(
-    r"^(untitled|microsoft \w+ -|slide \d|powerpoint|document\d*$)|\.\w{2,4}$|^[\W\d_]*$", re.I
+    r"^(untitled|microsoft \w+ -|slide \d|powerpoint|document\d*$)|^[\W\d_]*$"
+    r"|\.(docx?|pptx?|xlsx?|pdf|tex|dvi|indd|qxd|ps|rtf|odt|txt|html?)$",
+    re.I,
 )
 _JUNK_AUTHOR = re.compile(r"^(admin\w*|user|owner|author|unknown|windows user)?$|[\\/@]", re.I)
 _DOI = re.compile(r"\b10\.\d{4,9}/[^\s\"<>{}\\]+")
@@ -27,10 +30,12 @@ class PdfFields:
 
 def _largest_text(page: pymupdf.Page) -> str:
     """The text set in the largest font on the page."""
+    # The text flags leave images undecoded.
     spans = [
         (round(span["size"]), span["text"])
-        for block in page.get_text("dict")["blocks"]
+        for block in page.get_text("dict", flags=pymupdf.TEXTFLAGS_TEXT)["blocks"]
         for line in block.get("lines", ())
+        if line["dir"][0] > 0.99  # not a margin stamp set sideways
         for span in line["spans"]
         if sum(char.isalpha() for char in span["text"]) > 1
     ]
@@ -55,8 +60,10 @@ def authors(text: str) -> str:
     names = []
     for piece in re.split(r"\s*(?:;|&|\band\b)\s*", text):
         parts = [part.strip() for part in piece.split(",") if part.strip()]
-        full = all(" " in part for part in parts)
-        names += parts if full else [piece.strip(" ,")]
+        if all(" " in part for part in parts) or len(parts) % 2:
+            names += parts
+        else:  # `Last, First` pairs
+            names += [f"{a}, {b}" for a, b in zip(parts[::2], parts[1::2], strict=True)]
     return " and ".join(name for name in names if name)
 
 
@@ -90,7 +97,7 @@ def _doi(xmp: dict[str, list[str]], page: pymupdf.Page | None) -> str:
     found = _DOI.search(xmp.get("doi", [""])[0])
     if found is None and page is not None:
         found = _DOI.search(page.get_text())
-    return found[0].rstrip(".,;:)]") if found else ""
+    return safe_doi(plain(found[0].rstrip(".,;:)]"))) if found else ""
 
 
 def describe(pdf: Path) -> PdfFields:

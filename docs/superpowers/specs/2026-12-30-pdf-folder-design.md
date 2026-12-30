@@ -28,13 +28,17 @@ journal is `article`, any other `misc`.
 ## Adding
 
 PDFs are taken in file name order. One is skipped when an entry, existing or
-added by this run, has in this order: the same PDF hash (from `files/` or
-`pdfs.lock`), the same DOI, the same title, authors and year, or the same
-title.
+added by this run, has in this order: the same PDF hash (of `files/<citekey>.pdf`
+or a file in `files/` that its `file` field names), the same DOI or arXiv ID,
+the same title, authors and year, or the same title.
+
+An entry without a lock line whose `local` record in `pdfs.lock` matches its PDF
+gets one, so that a run stopped between the two writes is repaired by a rerun.
 
 The citekey follows the key rule, with a suffix if the key, or the name of a
 stray PDF in `files/`, is taken. The lock line is `bib:<citekey>`, so `zotero`
-takes the entry over as it does one from `bib`. The PDF is copied to
+treats the entry as one from `bib`: it takes it over only when the titles match
+too. The PDF is copied to
 `files/<citekey>.pdf` and recorded in `pdfs.lock` as `local`.
 
 Existing entries keep their text. A run with nothing to add, and a dry run,

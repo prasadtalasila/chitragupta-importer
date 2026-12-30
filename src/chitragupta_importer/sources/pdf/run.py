@@ -22,9 +22,19 @@ from chitragupta_importer.sources.pdf.report import PdfSummary
 _MAX_LENGTH = 2_000
 
 
+def _shortened(authors: str) -> str:
+    """A list too long to write, cut after a whole name."""
+    if len(authors) <= _MAX_LENGTH:
+        return authors
+    return authors[: _MAX_LENGTH - 10].rpartition(" and ")[0] + " and others"
+
+
 def _entry(found: Found) -> BibEntry:
     kind = "article" if {"doi", "journal"} & found.fields.keys() else "misc"
-    fields = {name: value for name, value in found.fields.items() if len(value) <= _MAX_LENGTH}
+    fields = dict(found.fields)
+    if "author" in fields:
+        fields["author"] = _shortened(fields["author"])
+    fields = {name: value for name, value in fields.items() if len(value) <= _MAX_LENGTH}
     return bib_entry({"ID": "", "ENTRYTYPE": kind, **fields})
 
 
@@ -41,10 +51,11 @@ def _render(citekey: str, entry: BibEntry) -> str:
 
 
 def _citekeys(papers: Papers, hashes: set[str]) -> Citekeys:
-    """Citekeys that also avoid the name of any other PDF lying in `files/`."""
-    strays = [p.stem for p in (papers.out / FILES).glob("*.pdf") if p.is_file()]
+    """Citekeys that also avoid the name of any other PDF or link lying in `files/`."""
     taken = [
-        s for s in strays if normalise.hash_file(papers.out / FILES / f"{s}.pdf") not in hashes
+        path.stem
+        for path in (papers.out / FILES).glob("*.pdf")
+        if path.is_symlink() or (path.is_file() and normalise.hash_file(path) not in hashes)
     ]
     citekeys = Citekeys(papers.lock, papers.entries, papers.pdfs)
     citekeys.reserve(taken)
@@ -58,8 +69,23 @@ class _Run:
         self.papers = papers
         self.summary = PdfSummary(dry_run=dry_run)
         self.texts: dict[str, str] = {}
-        self._known = Known(papers.entries, papers.pdfs)
+        self._known = Known(papers.entries, papers.out)
         self._citekeys = _citekeys(papers, hashes)
+        self.repaired = self._repair()
+
+    def _repair(self) -> bool:
+        """Restore the lock line of an entry whose run stopped before writing it."""
+        lost = [
+            entry.citekey
+            for entry in self.papers.entries
+            if not entry.owner
+            and (record := self.papers.pdfs.get(entry.citekey)) is not None
+            and record.source == LOCAL
+            and record.holds(entry.pdf)
+        ]
+        for citekey in lost:
+            self.papers.lock |= self._citekeys.claim(citekey)
+        return bool(lost)
 
     def add(self, path: Path, found: Found) -> None:
         """Give the PDF an entry and copy it, unless it clashes."""
@@ -102,7 +128,7 @@ def import_pdfs(pdf_dir: Path, out: Path, *, dry_run: bool = False) -> PdfSummar
                 run.add(path, found)
             else:
                 run.summary.left_out.append((path.name, found))
-        if run.texts and not dry_run:
+        if (run.texts or run.repaired) and not dry_run:
             papers.write(run.texts)
     except OSError as error:
         raise write_failed(out, error) from error
